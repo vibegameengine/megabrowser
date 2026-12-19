@@ -1,0 +1,197 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>WebGPU Texture Upload Check</title></head>
+<body>
+<script type="module">
+let fails = 0;
+function check(name, cond, detail = "") {
+  if (!cond) fails++;
+  console.log(`texupload ${cond ? "PASS" : "FAIL"} ${name}${detail ? " " + detail : ""}`);
+}
+
+async function readPixel(device, tex, x, y, z = 0) {
+  const buf = device.createBuffer({
+    size: 256,
+    usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+  });
+  const enc = device.createCommandEncoder();
+  enc.copyTextureToBuffer(
+    { texture: tex, origin: { x, y, z } },
+    { buffer: buf, bytesPerRow: 256, rowsPerImage: 1 },
+    { width: 1, height: 1, depthOrArrayLayers: 1 }
+  );
+  device.queue.submit([enc.finish()]);
+  await buf.mapAsync(GPUMapMode.READ);
+  const px = new Uint8Array(buf.getMappedRange().slice(0, 4));
+  buf.unmap();
+  buf.destroy();
+  return Array.from(px);
+}
+
+try {
+  const adapter = await navigator.gpu.requestAdapter();
+  const device = await adapter.requestDevice();
+
+  const c = document.createElement("canvas");
+  c.width = 64;
+  c.height = 64;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "rgb(17, 68, 221)";
+  ctx.fillRect(0, 0, 64, 32);
+  ctx.fillStyle = "rgb(238, 136, 34)";
+  ctx.fillRect(0, 32, 64, 32);
+
+  const rgbaTex = device.createTexture({
+    size: [64, 64, 1],
+    format: "rgba8unorm",
+    usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC | GPUTextureUsage.RENDER_ATTACHMENT,
+  });
+  device.queue.copyExternalImageToTexture({ source: c, flipY: false }, { texture: rgbaTex }, [64, 64]);
+  const topRgba = await readPixel(device, rgbaTex, 8, 8);
+  const botRgba = await readPixel(device, rgbaTex, 8, 48);
+  check("rgba-top", topRgba[0] === 17 && topRgba[1] === 68 && topRgba[2] === 221 && topRgba[3] === 255, topRgba.join(","));
+  check("rgba-bot", botRgba[0] === 238 && botRgba[1] === 136 && botRgba[2] === 34 && botRgba[3] === 255, botRgba.join(","));
+
+  const flipTex = device.createTexture({
+    size: [64, 64, 1],
+    format: "rgba8unorm",
+    usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC | GPUTextureUsage.RENDER_ATTACHMENT,
+  });
+  device.queue.copyExternalImageToTexture({ source: c, flipY: true }, { texture: flipTex }, [64, 64]);
+  const topFlip = await readPixel(device, flipTex, 8, 8);
+  const botFlip = await readPixel(device, flipTex, 8, 48);
+  check("flip-top", topFlip[0] === 238 && topFlip[1] === 136 && topFlip[2] === 34 && topFlip[3] === 255, topFlip.join(","));
+  check("flip-bot", botFlip[0] === 17 && botFlip[1] === 68 && botFlip[2] === 221 && botFlip[3] === 255, botFlip.join(","));
+
+  const bgraTex = device.createTexture({
+    size: [64, 64, 1],
+    format: "bgra8unorm",
+    usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC | GPUTextureUsage.RENDER_ATTACHMENT,
+  });
+  device.queue.copyExternalImageToTexture({ source: c, flipY: false }, { texture: bgraTex }, [64, 64]);
+  const topBgra = await readPixel(device, bgraTex, 8, 8);
+  check("bgra-top", topBgra[0] === 221 && topBgra[1] === 68 && topBgra[2] === 17 && topBgra[3] === 255, topBgra.join(","));
+
+  const c4k = document.createElement("canvas");
+  c4k.width = 4096;
+  c4k.height = 4096;
+  const ctx4k = c4k.getContext("2d");
+  ctx4k.fillStyle = "rgb(12, 180, 99)";
+  ctx4k.fillRect(0, 0, 4096, 4096);
+  const tex4k = device.createTexture({
+    size: [4096, 4096, 1],
+    format: "rgba8unorm",
+    usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC | GPUTextureUsage.RENDER_ATTACHMENT,
+  });
+  const t0 = performance.now();
+  device.queue.copyExternalImageToTexture({ source: c4k, flipY: false }, { texture: tex4k }, [4096, 4096]);
+  const copy4kMs = performance.now() - t0;
+  const px4k = await readPixel(device, tex4k, 4095, 4095);
+  check("copy-4k", px4k[0] === 12 && px4k[1] === 180 && px4k[2] === 99 && px4k[3] === 255, `${px4k.join(",")} ${copy4kMs.toFixed(1)}ms`);
+
+  const pngCanvas = document.createElement("canvas");
+  pngCanvas.width = 2048;
+  pngCanvas.height = 2048;
+  const pngCtx = pngCanvas.getContext("2d");
+  const imgData = pngCtx.createImageData(2048, 2048);
+  const d = imgData.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const p = i >> 2;
+    d[i] = (p * 37) & 255;
+    d[i + 1] = ((p >> 4) * 53) & 255;
+    d[i + 2] = ((p >> 8) * 97) & 255;
+    d[i + 3] = 255;
+  }
+  d[0] = 44; d[1] = 155; d[2] = 211; d[3] = 255;
+  pngCtx.putImageData(imgData, 0, 0);
+  const pngBlob = await new Promise((res) => pngCanvas.toBlob(res, "image/png"));
+  const pngUrl1 = URL.createObjectURL(pngBlob);
+  const pngUrl2 = URL.createObjectURL(pngBlob);
+
+  const tex2k = device.createTexture({
+    size: [2048, 2048, 1],
+    format: "rgba8unorm",
+    usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC | GPUTextureUsage.RENDER_ATTACHMENT,
+  });
+
+  const bm = await createImageBitmap(pngBlob, { premultiplyAlpha: "none", colorSpaceConversion: "none" });
+  const tBm0 = performance.now();
+  device.queue.copyExternalImageToTexture({ source: bm, flipY: false }, { texture: tex2k }, [2048, 2048]);
+  const bmMs = performance.now() - tBm0;
+  const pxBm = await readPixel(device, tex2k, 0, 0);
+  check("copy-2k-bitmap", pxBm[0] === 44 && pxBm[1] === 155 && pxBm[2] === 211 && pxBm[3] === 255, `${pxBm.join(",")} ${bmMs.toFixed(1)}ms`);
+
+  const tBmFlip0 = performance.now();
+  device.queue.copyExternalImageToTexture({ source: bm, flipY: true }, { texture: tex2k }, [2048, 2048]);
+  const bmFlipMs = performance.now() - tBmFlip0;
+  const pxBmFlip = await readPixel(device, tex2k, 0, 2047);
+  check("copy-2k-bitmap-flip", pxBmFlip[0] === 44 && pxBmFlip[1] === 155 && pxBmFlip[2] === 211 && pxBmFlip[3] === 255, `${pxBmFlip.join(",")} ${bmFlipMs.toFixed(1)}ms`);
+  bm.close();
+
+  const imgCold = new Image();
+  await new Promise((res, rej) => {
+    imgCold.onload = res;
+    imgCold.onerror = rej;
+    imgCold.src = pngUrl1;
+  });
+  const tImgCold0 = performance.now();
+  device.queue.copyExternalImageToTexture({ source: imgCold, flipY: false }, { texture: tex2k }, [2048, 2048]);
+  const imgColdMs = performance.now() - tImgCold0;
+  const pxImgCold = await readPixel(device, tex2k, 0, 0);
+  check("copy-2k-img-cold", pxImgCold[0] === 44 && pxImgCold[1] === 155 && pxImgCold[2] === 211 && pxImgCold[3] === 255, `${pxImgCold.join(",")} ${imgColdMs.toFixed(1)}ms`);
+
+  const tImgWarm0 = performance.now();
+  device.queue.copyExternalImageToTexture({ source: imgCold, flipY: false }, { texture: tex2k }, [2048, 2048]);
+  const imgWarmMs = performance.now() - tImgWarm0;
+  check("copy-2k-img-warm", imgWarmMs < 200, `${imgWarmMs.toFixed(1)}ms`);
+
+  const imgDec = new Image();
+  imgDec.src = pngUrl2;
+  await imgDec.decode();
+  const tImgDec0 = performance.now();
+  device.queue.copyExternalImageToTexture({ source: imgDec, flipY: false }, { texture: tex2k }, [2048, 2048]);
+  const imgDecMs = performance.now() - tImgDec0;
+  const pxImgDec = await readPixel(device, tex2k, 0, 0);
+  check("copy-2k-img-decoded", pxImgDec[0] === 44 && pxImgDec[1] === 155 && pxImgDec[2] === 211 && pxImgDec[3] === 255, `${pxImgDec.join(",")} ${imgDecMs.toFixed(1)}ms`);
+  URL.revokeObjectURL(pngUrl1);
+  URL.revokeObjectURL(pngUrl2);
+  tex2k.destroy();
+
+  const tex128 = device.createTexture({
+    size: [4096, 4096, 2],
+    format: "rgba8unorm",
+    usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC,
+  });
+  const raw = new Uint8Array(4096 * 4096 * 4 * 2);
+  raw[0] = 55; raw[1] = 110; raw[2] = 165; raw[3] = 255;
+  const slice1 = 4096 * 4096 * 4;
+  raw[slice1] = 200; raw[slice1 + 1] = 100; raw[slice1 + 2] = 50; raw[slice1 + 3] = 255;
+  const t1 = performance.now();
+  device.queue.writeTexture(
+    { texture: tex128 },
+    raw,
+    { bytesPerRow: 4096 * 4, rowsPerImage: 4096 },
+    [4096, 4096, 2]
+  );
+  const write128Ms = performance.now() - t1;
+  const s0 = await readPixel(device, tex128, 0, 0, 0);
+  const s1 = await readPixel(device, tex128, 0, 0, 1);
+  check("write-128m-s0", s0[0] === 55 && s0[1] === 110 && s0[2] === 165 && s0[3] === 255, `${s0.join(",")} ${write128Ms.toFixed(1)}ms`);
+  check("write-128m-s1", s1[0] === 200 && s1[1] === 100 && s1[2] === 50 && s1[3] === 255, s1.join(","));
+
+  console.log(`texupload stats copy4kMs=${copy4kMs.toFixed(1)} bmMs=${bmMs.toFixed(1)} bmFlipMs=${bmFlipMs.toFixed(1)} imgColdMs=${imgColdMs.toFixed(1)} imgWarmMs=${imgWarmMs.toFixed(1)} imgDecMs=${imgDecMs.toFixed(1)} write128Ms=${write128Ms.toFixed(1)}`);
+  rgbaTex.destroy();
+  flipTex.destroy();
+  bgraTex.destroy();
+  tex4k.destroy();
+  tex128.destroy();
+  device.destroy();
+} catch (e) {
+  fails++;
+  console.log(`texupload FAIL exception ${e?.stack || e}`);
+}
+console.log(`texupload done fails=${fails}`);
+window.close();
+</script>
+</body>
+</html>

@@ -1,0 +1,64 @@
+MegaBrowser — Third-Party Software Notices and Licenses
+=======================================================
+
+MegaBrowser is built on the Magma web runtime and bundles the following
+open-source components. Each component remains governed by its own license.
+
+1. Mozilla Gecko, NSPR, NSS (xul.dll, mozglue.dll, nss3.dll, freebl3.dll,
+   softokn3.dll, plugin-container.exe)
+   License: Mozilla Public License, v. 2.0 (MPL-2.0)
+   https://mozilla.org/MPL/2.0/
+   Source code for MPL-2.0 covered files and modifications is maintained in
+   the project's Gecko/Magma repository.
+
+2. V8 JavaScript Engine
+   Copyright (c) the V8 project authors.
+   License: BSD-3-Clause
+   https://opensource.org/licenses/BSD-3-Clause
+
+3. FFmpeg / libavcodec / libavutil (mozavcodec.dll, mozavutil.dll, lgpllibs.dll)
+   License: GNU Lesser General Public License v2.1 or later (LGPL-2.1+)
+   https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
+
+4. Media Codecs (gkcodecs.dll)
+   - libvpx (VP8/VP9): BSD-3-Clause, Copyright (c) WebM Project authors
+   - Opus Audio Codec: BSD-3-Clause, Copyright (c) Xiph.Org Foundation
+   - dav1d (AV1): BSD-2-Clause, Copyright (c) VideoLAN / dav1d authors
+   - OpenH264: BSD-2-Clause, Copyright (c) Cisco Systems, Inc.
+
+5. ANGLE (libEGL.dll, libGLESv2.dll)
+   Copyright (c) The ANGLE Project Authors.
+   License: BSD-3-Clause
+
+6. ICU — International Components for Unicode (icudtl.dat)
+   Copyright (c) Unicode, Inc.
+   License: Unicode License v3 / ICU License
+   https://www.unicode.org/license.txt
+
+7. DirectX Shader Compiler (dxcompiler.dll)
+   Copyright (c) Microsoft Corporation / LLVM Project.
+   License: University of Illinois / NCSA Open Source License
+
+8. Google Dawn / Tint WebGPU runtime (magma_webgpu.dll)
+   Copyright (c) The Dawn & Tint Authors.
+   License: BSD-3-Clause
+   https://dawn.googlesource.com/dawn/+/HEAD/LICENSE
+
+9. Chrome DevTools Frontend (devtools/)
+   Copyright (c) The Chromium Authors.
+   License: BSD-3-Clause
+
+10. React & ReactDOM (bundled in dist/)
+    Copyright (c) Meta Platforms, Inc. and affiliates.
+    License: MIT
+    https://opensource.org/licenses/MIT
+
+11. Microsoft Visual C++ Redistributable Runtime Libraries
+    (vcruntime140.dll, vcruntime140_1.dll, msvcp140.dll,
+    msvcp140_atomic_wait.dll)
+    Copyright (c) Microsoft Corporation.
+    Redistributed under the Microsoft Visual Studio License Terms.
+
+12. Microsoft DirectX 12 Agility SDK (D3D12\D3D12Core.dll, v1.621.0)
+    Copyright (c) Microsoft Corporation.
+    Redistributed under the Microsoft DirectX 12 Agility SDK License Terms.

@@ -1,0 +1,61 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Iframe &amp; Callable Proxy Regression</title></head>
+<body>
+<script>
+const params = new URLSearchParams(location.search);
+if (params.get("reloaded") !== "1") {
+  location.replace(location.pathname + "?reloaded=1");
+} else {
+  let fails = 0;
+  function check(name, cond, detail) {
+    if (!cond) fails++;
+    console.log("iframeproxy " + (cond ? "PASS " : "FAIL ") + name + (detail ? " " + detail : ""));
+  }
+  async function waitFor(fn, timeoutMs) {
+    const start = performance.now();
+    while (performance.now() - start < timeoutMs) {
+      const val = fn();
+      if (val) return val;
+      await new Promise(r => setTimeout(r, 40));
+    }
+    return null;
+  }
+  (async () => {
+    try {
+      const f = document.createElement("iframe");
+      f.src = "iframe-proxy-child.html";
+      document.body.appendChild(f);
+      const vid = await waitFor(() => f.contentDocument?.querySelector("video"), 4000);
+      check("same-origin-iframe-querySelector", !!vid && vid.id === "v");
+      const mapped = f.contentWindow.Array.prototype.map.call([1, 2, 3], x => x * 2);
+      check("same-origin-iframe-array-map", mapped.join(",") === "2,4,6");
+      const viaCall = f.contentDocument.querySelector.call(f.contentDocument, "video");
+      check("same-origin-iframe-querySelector-call", !!viaCall && viaCall.id === "v");
+      const ev = new f.contentWindow.Event("iframe-ok");
+      check("same-origin-iframe-construct", !!ev && ev.type === "iframe-ok");
+
+      const popup = window.open("iframe-proxy-child.html", "mb_ccw_test", "width=200,height=200");
+      check("window-open-safe", popup === null || typeof popup === "object");
+      if (popup) {
+        const popVid = await waitFor(() => popup.document?.querySelector("video"), 4000);
+        check("cross-compartment-querySelector", !!popVid && popVid.id === "v");
+        const popVidCall = popup.document.querySelector.call(popup.document, "video");
+        check("cross-compartment-querySelector-call", !!popVidCall && popVidCall.id === "v");
+        const sliced = popup.Array.prototype.slice.call([10, 20, 30], 1);
+        check("cross-compartment-slice-thisArg", sliced.join(",") === "20,30");
+        const pev = new popup.Event("cross-ok");
+        check("cross-compartment-construct", !!pev && pev.type === "cross-ok");
+        popup.close();
+      }
+    } catch (e) {
+      fails++;
+      console.log("iframeproxy FAIL exception " + (e && e.stack ? e.stack : String(e)));
+    }
+    console.log("iframeproxy done fails=" + fails);
+    window.close();
+  })();
+}
+</script>
+</body>
+</html>

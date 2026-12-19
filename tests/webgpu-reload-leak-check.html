@@ -1,0 +1,83 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>WebGPU Reload Leak Check</title></head>
+<body>
+<script type="module">
+const params = new URLSearchParams(location.search);
+const TOTAL_RUNS = Number(params.get("runs") || "8");
+const SETTLE_MS = Number(params.get("settle") || "2000");
+const run = Number(sessionStorage.getItem("wgpuleak_run") || "0") + 1;
+sessionStorage.setItem("wgpuleak_run", String(run));
+let fails = 0;
+
+function check(name, cond, detail = "") {
+  if (!cond) fails++;
+  console.log(`wgpuleak ${cond ? "PASS" : "FAIL"} run=${run} ${name}${detail ? " " + detail : ""}`);
+}
+
+try {
+  const adapter = await navigator.gpu?.requestAdapter();
+  check("adapter", !!adapter);
+  const device = await adapter?.requestDevice();
+  check("device", !!device);
+
+  if (device) {
+    const gpuBuf = device.createBuffer({
+      size: 32 * 1024 * 1024,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+    });
+    const chunk = new Uint8Array(1024 * 1024);
+    chunk.fill(run & 0xff);
+    device.queue.writeBuffer(gpuBuf, 0, chunk);
+    window.__leakDevice = device;
+    window.__leakGpuBuf = gpuBuf;
+  }
+
+  const cpuBuf = new Uint8Array(32 * 1024 * 1024);
+  for (let i = 0; i < cpuBuf.length; i += 4096) {
+    cpuBuf[i] = run & 0xff;
+  }
+  window.__leakCpuBuf = cpuBuf;
+
+  const workerSrc = `
+    const b = new Uint8Array(8 * 1024 * 1024);
+    for (let i = 0; i < b.length; i += 4096) b[i] = 42;
+    self.__wbuf = b;
+    self.postMessage("ready");
+  `;
+  const workerUrl = URL.createObjectURL(new Blob([workerSrc], { type: "text/javascript" }));
+  const worker = new Worker(workerUrl);
+  window.__leakWorker = worker;
+  await new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error("worker timeout")), 5000);
+    worker.onmessage = () => {
+      clearTimeout(t);
+      resolve();
+    };
+    worker.onerror = (e) => {
+      clearTimeout(t);
+      reject(new Error(e.message || "worker error"));
+    };
+  });
+  check("worker-ready", true);
+  console.log(`wgpuleak ready run=${run}`);
+
+  if (run < TOTAL_RUNS) {
+    await new Promise(r => setTimeout(r, 350));
+    location.reload();
+  } else {
+    sessionStorage.removeItem("wgpuleak_run");
+    await new Promise(r => setTimeout(r, SETTLE_MS));
+    console.log(`wgpuleak done fails=${fails}`);
+    window.close();
+  }
+} catch (e) {
+  fails++;
+  console.log(`wgpuleak FAIL run=${run} exception ${e?.stack || e}`);
+  sessionStorage.removeItem("wgpuleak_run");
+  console.log(`wgpuleak done fails=${fails}`);
+  window.close();
+}
+</script>
+</body>
+</html>

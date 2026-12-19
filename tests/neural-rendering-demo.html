@@ -1,0 +1,322 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>MegaBrowser Neural Rendering Demo</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #101218; color: #e8ecf4; font-family: system-ui, sans-serif; height: 100%; overflow: hidden; }
+  .wrap { display: flex; flex-direction: column; height: 100vh; }
+  .bar { display: flex; align-items: center; gap: 14px; padding: 10px 16px; background: #181c26; border-bottom: 1px solid #2b3142; flex-wrap: wrap; font-size: 13px; }
+  .badge { padding: 4px 10px; border-radius: 6px; font-weight: 600; background: #262c3c; color: #c7d2e8; }
+  .badge.ok { background: #1e3b2a; color: #8af0ae; }
+  .badge.warn { background: #3b2e1e; color: #f4c97a; }
+  label { display: inline-flex; align-items: center; gap: 6px; }
+  .stage { flex: 1; display: flex; align-items: center; justify-content: center; position: relative; padding: 16px; }
+  canvas { width: 768px; height: 768px; max-width: 92vw; max-height: 80vh; border-radius: 12px; border: 1px solid #2b3142; box-shadow: 0 12px 40px rgba(0,0,0,0.45); cursor: ew-resize; }
+  .hint { position: fixed; right: 16px; bottom: 14px; font: 12px/1.4 system-ui, sans-serif; color: #9fb0cc; background: rgba(16,18,24,0.88); padding: 6px 10px; border-radius: 6px; border: 1px solid #262c3c; }
+  #log { position: fixed; left: 16px; bottom: 14px; font: 12px/1.4 monospace; color: #9fb0cc; background: rgba(16,18,24,0.88); padding: 6px 10px; border-radius: 6px; border: 1px solid #262c3c; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar">
+    <strong>MegaBrowser Neural Rendering</strong>
+    <span id="status" class="badge">Standard WebGPU</span>
+    <span id="perf">FPS: -- | Frame: -- ms</span>
+    <label><input id="en" type="checkbox" checked> Neural pass</label>
+    <label>Split <input id="split" type="range" min="0" max="1" step="0.01" value="0.5" aria-label="Before and after split"></label>
+    <label>Intensity <input id="int" type="range" min="0" max="1" step="0.05" value="1"></label>
+    <label>Skin <input id="skin" type="range" min="0" max="2" step="0.1" value="1"></label>
+    <label>Style <select id="style"><option value="0">Off</option><option value="1" selected>Natural</option><option value="2">Cinematic</option></select></label>
+  </div>
+  <div class="stage">
+    <canvas id="cv" width="768" height="768" tabindex="0" aria-label="Neural rendering before and after viewport"></canvas>
+  </div>
+  <div id="log">Starting WebGPU...</div>
+  <div class="hint">Left: Standard · Right: Neural · Keys: Space toggle, Left/Right adjust split</div>
+</div>
+<script type="module">
+const statusEl = document.getElementById('status');
+const perfEl = document.getElementById('perf');
+const logEl = document.getElementById('log');
+const enEl = document.getElementById('en');
+const splitEl = document.getElementById('split');
+const intEl = document.getElementById('int');
+const skinEl = document.getElementById('skin');
+const styleEl = document.getElementById('style');
+const cv = document.getElementById('cv');
+
+const W = 768;
+const H = 768;
+
+function setStatus(text, kind) {
+  statusEl.textContent = text;
+  statusEl.className = kind ? `badge ${kind}` : 'badge';
+}
+
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Space') {
+    e.preventDefault();
+    enEl.checked = !enEl.checked;
+  } else if (e.code === 'ArrowLeft') {
+    splitEl.value = String(Math.max(0, Number(splitEl.value) - 0.05));
+  } else if (e.code === 'ArrowRight') {
+    splitEl.value = String(Math.min(1, Number(splitEl.value) + 0.05));
+  }
+});
+
+let dragging = false;
+cv.addEventListener('pointerdown', (e) => {
+  dragging = true;
+  cv.setPointerCapture(e.pointerId);
+  const r = cv.getBoundingClientRect();
+  splitEl.value = String(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)));
+});
+cv.addEventListener('pointermove', (e) => {
+  if (!dragging) return;
+  const r = cv.getBoundingClientRect();
+  splitEl.value = String(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)));
+});
+cv.addEventListener('pointerup', () => { dragging = false; });
+
+async function run() {
+  if (!navigator.gpu) {
+    setStatus('WebGPU unavailable', 'warn');
+    logEl.textContent = 'navigator.gpu unavailable';
+    return;
+  }
+  const adapter = await navigator.gpu.requestAdapter();
+  if (!adapter) {
+    setStatus('No GPU adapter', 'warn');
+    return;
+  }
+  const hasNR = adapter.features.has('magma-neural-rendering');
+  const device = await adapter.requestDevice(
+    hasNR ? { requiredFeatures: ['magma-neural-rendering'] } : {},
+  );
+  let nr = null;
+  let nrFailed = false;
+  device.addEventListener('uncapturederror', (e) => {
+    logEl.textContent = 'WebGPU error: ' + e.error.message;
+  });
+  device.lost.then(() => {
+    nr = null;
+    nrFailed = true;
+    setStatus('Device lost · Standard fallback', 'warn');
+  });
+
+  const ctx = cv.getContext('webgpu');
+  const presentFmt = navigator.gpu.getPreferredCanvasFormat();
+  ctx.configure({ device, format: presentFmt, alphaMode: 'opaque' });
+
+  const colorTex = device.createTexture({
+    size: [W, H, 1],
+    format: 'rgba16float',
+    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC | GPUTextureUsage.TEXTURE_BINDING,
+  });
+  const outTex = device.createTexture({
+    size: [W, H, 1],
+    format: 'rgba16float',
+    usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC,
+  });
+
+  if (hasNR && typeof device.createNeuralRenderer === 'function') {
+    try {
+      nr = device.createNeuralRenderer({
+        label: 'magma-nr-demo',
+        width: W,
+        height: H,
+        colorFormat: 'rgba16float',
+        outputFormat: 'rgba16float',
+      });
+    } catch (err) {
+      nrFailed = true;
+      logEl.textContent = 'Neural renderer init fallback: ' + String(err);
+    }
+  }
+
+  const uniformBuf = device.createBuffer({
+    size: 16,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  });
+  const blitUniformBuf = device.createBuffer({
+    size: 16,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  });
+
+  const sceneShader = device.createShaderModule({
+    code: `
+      struct U { time: f32, pad0: f32, pad1: f32, pad2: f32 };
+      @group(0) @binding(0) var<uniform> u: U;
+      struct VSOut { @builtin(position) pos: vec4<f32>, @location(0) uv: vec2<f32> };
+      @vertex fn vs(@builtin(vertex_index) i: u32) -> VSOut {
+        var p = array<vec2<f32>, 3>(vec2(-1.0, -1.0), vec2(3.0, -1.0), vec2(-1.0, 3.0));
+        var o: VSOut;
+        o.pos = vec4(p[i], 0.0, 1.0);
+        o.uv = p[i] * 0.5 + 0.5;
+        return o;
+      }
+      @fragment fn fs(in: VSOut) -> @location(0) vec4<f32> {
+        let p = (in.uv - 0.5) * 2.0;
+        let r2 = dot(p, p);
+        if (r2 < 0.58) {
+          let z = sqrt(max(0.0, 0.58 - r2));
+          let n = normalize(vec3(p.x, p.y, z));
+          let l = normalize(vec3(cos(u.time) * 0.7, 0.45, 0.85));
+          let ndl = max(dot(n, l), 0.0);
+          let rim = pow(1.0 - max(n.z, 0.0), 3.0);
+          let base = vec3(0.76, 0.53, 0.43);
+          let col = base * (0.18 + 0.88 * ndl) + vec3(0.28, 0.32, 0.42) * rim * 0.35;
+          return vec4(col, 1.0);
+        }
+        let bg = mix(vec3(0.08, 0.09, 0.13), vec3(0.18, 0.21, 0.28), in.uv.y);
+        return vec4(bg, 1.0);
+      }
+    `,
+  });
+
+  const blitShader = device.createShaderModule({
+    code: `
+      struct B { split: f32, showSplit: f32, pad0: f32, pad1: f32 };
+      @group(0) @binding(0) var s: sampler;
+      @group(0) @binding(1) var beforeTex: texture_2d<f32>;
+      @group(0) @binding(2) var afterTex: texture_2d<f32>;
+      @group(0) @binding(3) var<uniform> b: B;
+      struct VSOut { @builtin(position) pos: vec4<f32>, @location(0) uv: vec2<f32> };
+      @vertex fn vs(@builtin(vertex_index) i: u32) -> VSOut {
+        var p = array<vec2<f32>, 3>(vec2(-1.0, -1.0), vec2(3.0, -1.0), vec2(-1.0, 3.0));
+        var o: VSOut;
+        o.pos = vec4(p[i], 0.0, 1.0);
+        o.uv = vec2(p[i].x * 0.5 + 0.5, 0.5 - p[i].y * 0.5);
+        return o;
+      }
+      @fragment fn fs(in: VSOut) -> @location(0) vec4<f32> {
+        let isRight = in.uv.x > b.split && b.showSplit > 0.5;
+        var c = select(textureSample(beforeTex, s, in.uv).rgb, textureSample(afterTex, s, in.uv).rgb, isRight);
+        if (b.showSplit > 0.5 && abs(in.uv.x - b.split) < 0.0025) { c = vec3(0.5, 0.95, 0.65); }
+        return vec4(pow(clamp(c, vec3(0.0), vec3(1.0)), vec3(1.0 / 2.2)), 1.0);
+      }
+    `,
+  });
+
+  const scenePipe = device.createRenderPipeline({
+    layout: 'auto',
+    vertex: { module: sceneShader, entryPoint: 'vs' },
+    fragment: { module: sceneShader, entryPoint: 'fs', targets: [{ format: 'rgba16float' }] },
+  });
+  const blitPipe = device.createRenderPipeline({
+    layout: 'auto',
+    vertex: { module: blitShader, entryPoint: 'vs' },
+    fragment: { module: blitShader, entryPoint: 'fs', targets: [{ format: presentFmt }] },
+  });
+
+  const sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
+  const sceneBG = device.createBindGroup({
+    layout: scenePipe.getBindGroupLayout(0),
+    entries: [{ binding: 0, resource: { buffer: uniformBuf } }],
+  });
+  const blitBG = device.createBindGroup({
+    layout: blitPipe.getBindGroupLayout(0),
+    entries: [
+      { binding: 0, resource: sampler },
+      { binding: 1, resource: colorTex.createView() },
+      { binding: 2, resource: outTex.createView() },
+      { binding: 3, resource: { buffer: blitUniformBuf } },
+    ],
+  });
+
+  if (!hasNR) {
+    setStatus('Standard WebGPU (module inactive)', 'warn');
+    logEl.textContent = 'magma-neural-rendering unavailable — rendering standard WebGPU scene';
+  } else if (nr) {
+    setStatus('Allowed · awaiting first neural frame', '');
+    logEl.textContent = 'magma-neural-rendering authorized — waiting for first evaluated frame';
+  }
+
+  window.__nrReady = true;
+  window.__nrFrames = 0;
+  let confirmedNrFrames = 0;
+  let lastT = performance.now();
+  let emaMs = 0;
+
+  function frame(now) {
+    const dt = now - lastT;
+    lastT = now;
+    if (dt > 0.1 && dt < 250) {
+      emaMs = emaMs ? emaMs * 0.9 + dt * 0.1 : dt;
+    }
+
+    device.queue.writeBuffer(uniformBuf, 0, new Float32Array([now * 0.001, 0, 0, 0]));
+    const useNr = Boolean(nr && !nrFailed && enEl.checked);
+    device.queue.writeBuffer(
+      blitUniformBuf,
+      0,
+      new Float32Array([Number(splitEl.value), useNr ? 1.0 : 0.0, 0, 0]),
+    );
+
+    const enc = device.createCommandEncoder();
+    const rp = enc.beginRenderPass({
+      colorAttachments: [{
+        view: colorTex.createView(),
+        loadOp: 'clear',
+        storeOp: 'store',
+        clearValue: { r: 0.05, g: 0.06, b: 0.09, a: 1 },
+      }],
+    });
+    rp.setPipeline(scenePipe);
+    rp.setBindGroup(0, sceneBG);
+    rp.draw(3);
+    rp.end();
+
+    if (useNr) {
+      try {
+        enc.evaluateNeuralRenderer(nr, {
+          color: colorTex,
+          output: outTex,
+          intensity: Number(intEl.value),
+          skinStructureStrength: Number(skinEl.value),
+          style: Number(styleEl.value),
+          reset: confirmedNrFrames === 0,
+        });
+        confirmedNrFrames += 1;
+        if (confirmedNrFrames === 1) {
+          setStatus('Working on this page', 'ok');
+          logEl.textContent = 'Neural Rendering active and presenting frames';
+        }
+      } catch (err) {
+        nrFailed = true;
+        setStatus('Standard fallback (NR error)', 'warn');
+        logEl.textContent = 'evaluateNeuralRenderer fallback: ' + String(err);
+      }
+    } else if (hasNR && !nrFailed && !enEl.checked) {
+      setStatus('Standard WebGPU (paused)', '');
+    }
+
+    const present = enc.beginRenderPass({
+      colorAttachments: [{
+        view: ctx.getCurrentTexture().createView(),
+        loadOp: 'clear',
+        storeOp: 'store',
+        clearValue: { r: 0, g: 0, b: 0, a: 1 },
+      }],
+    });
+    present.setPipeline(blitPipe);
+    present.setBindGroup(0, blitBG);
+    present.draw(3);
+    present.end();
+
+    device.queue.submit([enc.finish()]);
+    window.__nrFrames += 1;
+    perfEl.textContent = `FPS: ${(1000 / Math.max(emaMs, 0.1)).toFixed(1)} | Frame: ${emaMs.toFixed(2)} ms${confirmedNrFrames ? ` | NR #${confirmedNrFrames}` : ''}`;
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+
+run().catch((e) => {
+  setStatus('Error', 'warn');
+  logEl.textContent = String(e);
+});
+</script>
+</body>
+</html>

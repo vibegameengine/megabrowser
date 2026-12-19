@@ -1,0 +1,264 @@
+.bm-page {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+}
+
+.bm-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 12px;
+  border-right: 1px solid var(--line);
+  background: var(--surface);
+  overflow-y: auto;
+}
+
+.bm-sidebar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 4px;
+}
+
+.bm-sidebar-head h1 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.bm-folder-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.bm-folder-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 4px 8px;
+  border-radius: 8px;
+}
+
+.bm-folder-item.active {
+  background: var(--surface-current);
+  color: var(--accent);
+}
+
+.bm-folder-item:not(.active):hover {
+  background: var(--chip);
+}
+
+.bm-folder-select-btn {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  text-align: left;
+  font-size: 13px;
+}
+
+.bm-folder-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bm-folder-count {
+  font-size: 12px;
+  color: var(--muted);
+  flex: none;
+}
+
+.bm-folder-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+
+.bm-icon-mini {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1;
+}
+
+.bm-icon-mini:hover {
+  background: var(--bg);
+  color: var(--text);
+}
+
+.bm-icon-mini.danger:hover {
+  background: var(--close-hover);
+  color: var(--close-ink);
+}
+
+.bm-main {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 22px;
+  min-width: 0;
+  overflow-y: auto;
+}
+
+.bm-main-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.bm-search-input {
+  flex: 1;
+  min-width: 180px;
+  max-width: 420px;
+}
+
+.bm-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bm-add-panel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  align-items: end;
+}
+
+.bm-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bm-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  min-width: 0;
+}
+
+.bm-row:hover {
+  border-color: var(--focus-edge);
+}
+
+.bm-row-open {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+
+.bm-row-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.bm-row-title {
+  font-size: 14px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bm-row-url {
+  font-size: 12px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bm-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.bm-row-folder-select {
+  width: auto;
+  max-width: 150px;
+  height: 28px;
+  font-size: 12px;
+}
+
+.bm-row-edit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+  align-items: center;
+}
+
+.bm-row-edit .bm-input {
+  flex: 1;
+  min-width: 160px;
+}
+
+.bm-row-edit .bm-select {
+  width: auto;
+  min-width: 140px;
+}
+
+.bm-empty-state {
+  padding: 36px 20px;
+  text-align: center;
+  color: var(--muted);
+  border: 1px dashed var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+@media (max-width: 720px) {
+  .bm-page {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+  }
+
+  .bm-sidebar {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    max-height: 190px;
+  }
+
+  .bm-main {
+    padding: 14px;
+  }
+
+  .bm-row {
+    flex-wrap: wrap;
+  }
+
+  .bm-row-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}

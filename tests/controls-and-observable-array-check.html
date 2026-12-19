@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Controls & ObservableArray Regression Check</title>
+</head>
+<body>
+  <input id="d" type="date" value="2026-12-16">
+  <input id="t" type="time" value="14:30">
+  <input id="dt" type="datetime-local" value="2026-12-16T14:30">
+  <div id="host"></div>
+  <script>
+    const rejections = [];
+    const errors = [];
+    window.addEventListener('unhandledrejection', (e) => rejections.push(String(e.reason)));
+    window.addEventListener('error', (e) => errors.push(String(e.message || e.error)));
+
+    let fails = 0;
+    function check(name, cond, detail) {
+      if (cond) {
+        console.log('controlsreg PASS ' + name);
+      } else {
+        fails++;
+        console.log('controlsreg FAIL ' + name + ' ' + (detail || ''));
+      }
+    }
+
+    const v1 = document.createElement('video');
+    v1.muted = true;
+    v1.playsInline = true;
+    document.body.appendChild(v1);
+
+    const v2 = document.createElement('video');
+    v2.controls = true;
+    v2.muted = true;
+    document.body.appendChild(v2);
+
+    const host = document.getElementById('host');
+    const sr = host.attachShadow({ mode: 'open' });
+    const box = document.createElement('div');
+    box.className = 'probe';
+    box.textContent = 'ok';
+    sr.appendChild(box);
+
+    const s1 = new CSSStyleSheet();
+    s1.replaceSync('.probe { color: rgb(255, 0, 0); }');
+    const s2 = new CSSStyleSheet();
+    s2.replaceSync('.probe { background-color: rgb(0, 128, 0); }');
+    const s3 = new CSSStyleSheet();
+    s3.replaceSync('.probe { font-weight: 700; }');
+
+    check('adopted-isArray', Array.isArray(sr.adoptedStyleSheets), 'isArray=' + Array.isArray(sr.adoptedStyleSheets));
+    check('doc-adopted-isArray', Array.isArray(document.adoptedStyleSheets), 'isArray=' + Array.isArray(document.adoptedStyleSheets));
+    try {
+      sr.adoptedStyleSheets = [s1];
+      check('adopted-assign', sr.adoptedStyleSheets.length === 1, 'len=' + sr.adoptedStyleSheets.length);
+      sr.adoptedStyleSheets = sr.adoptedStyleSheets.concat([s2]);
+      check('adopted-concat', sr.adoptedStyleSheets.length === 2, 'len=' + sr.adoptedStyleSheets.length);
+      sr.adoptedStyleSheets.push(s3);
+      check('adopted-push', sr.adoptedStyleSheets.length === 3, 'len=' + sr.adoptedStyleSheets.length);
+      check('adopted-spread', [...sr.adoptedStyleSheets].length === 3, 'spread=' + [...sr.adoptedStyleSheets].length);
+      const cs = getComputedStyle(box);
+      check('adopted-css-color', cs.color === 'rgb(255, 0, 0)', 'color=' + cs.color);
+      check('adopted-css-bg', cs.backgroundColor === 'rgb(0, 128, 0)', 'bg=' + cs.backgroundColor);
+    } catch (e) {
+      check('adopted-ops', false, String(e));
+    }
+
+    setTimeout(() => {
+      const rw = (id) => Math.round(document.getElementById(id).getBoundingClientRect().width);
+      check('date-width', rw('d') >= 80, 'w=' + rw('d'));
+      check('time-width', rw('t') >= 60, 'w=' + rw('t'));
+      check('datetime-width', rw('dt') >= 120, 'w=' + rw('dt'));
+      check('video-no-rejection', rejections.length === 0, 'rejections=' + JSON.stringify(rejections));
+      check('video-no-error', errors.length === 0, 'errors=' + JSON.stringify(errors));
+      console.log('controlsreg done fails=' + fails);
+      window.close();
+    }, 600);
+  </script>
+</body>
+</html>

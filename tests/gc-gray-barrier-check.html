@@ -1,0 +1,65 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>GC Gray Barrier Check</title></head>
+<body>
+<div id="root"></div>
+<script>
+let fails = 0;
+function check(name, cond, detail) {
+  if (!cond) fails++;
+  console.log("gcbarrier " + (cond ? "PASS " : "FAIL ") + name + (detail ? " " + detail : ""));
+}
+
+try {
+  const root = document.getElementById("root");
+  const frag = document.createDocumentFragment();
+  const nodes = [];
+  const graph = [];
+  const COUNT = 20000;
+  for (let i = 0; i < COUNT; i++) {
+    const el = document.createElement("div");
+    el.dataset.idx = String(i);
+    const box = { idx: i, el, next: null, payload: null };
+    el.__box = box;
+    nodes.push(el);
+    graph.push(box);
+    frag.appendChild(el);
+  }
+  root.appendChild(frag);
+  for (let i = 0; i < COUNT; i++) {
+    graph[i].next = graph[(i + 1) % COUNT];
+  }
+
+  let maxRoundMs = 0;
+  let parentHits = 0;
+  for (let round = 0; round < 30; round++) {
+    const t0 = performance.now();
+    const churn = [];
+    for (let j = 0; j < 2000; j++) {
+      churn.push({ a: new Array(64).fill(round + j), ref: graph[(round * 97 + j) % COUNT] });
+    }
+    for (let i = 0; i < COUNT; i += 2) {
+      const box = graph[i];
+      box.payload = { round, prev: box.next };
+      box.next = graph[(i + round + 1) % COUNT];
+      if (box.el.parentNode === root) {
+        parentHits++;
+      }
+    }
+    const dt = performance.now() - t0;
+    if (dt > maxRoundMs) maxRoundMs = dt;
+  }
+
+  check("dom-count", root.childNodes.length === COUNT, "count=" + root.childNodes.length);
+  check("parent-hits", parentHits === 30 * (COUNT / 2), "hits=" + parentHits);
+  check("expando-intact", nodes[12345].__box.idx === 12345);
+  console.log("gcbarrier stats maxRoundMs=" + maxRoundMs.toFixed(1));
+} catch (e) {
+  fails++;
+  console.log("gcbarrier FAIL exception " + (e && e.stack ? e.stack : String(e)));
+}
+console.log("gcbarrier done fails=" + fails);
+window.close();
+</script>
+</body>
+</html>

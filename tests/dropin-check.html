@@ -1,0 +1,64 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Drop-in Modules Check</title></head>
+<body>
+<pre id="out">running...</pre>
+<script>
+(async () => {
+  const results = {};
+  try {
+    results.hasGpu = typeof navigator.gpu !== "undefined";
+    if (navigator.gpu) {
+      const adapter = await navigator.gpu.requestAdapter();
+      results.gpuAdapter = !!adapter;
+      if (adapter) {
+        const device = await adapter.requestDevice();
+        results.gpuDevice = !!device;
+        device.destroy();
+      }
+    }
+  } catch (e) {
+    results.gpuError = String(e);
+  }
+
+  // Test V8 + Gecko ICU via Intl
+  try {
+    results.intlDate = new Intl.DateTimeFormat("ru-RU", { year: "numeric", month: "long", day: "numeric" }).format(new Date("2026-11-28T12:00:00Z"));
+    results.intlNum = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" }).format(1234.56);
+    const seg = new Intl.Segmenter("en", { granularity: "word" });
+    results.intlSeg = [...seg.segment("Hello world!")].filter(s => s.isWordLike).map(s => s.segment).join(",");
+    results.intlOk = results.intlDate.includes("2026") && results.intlSeg === "Hello,world";
+  } catch (e) {
+    results.intlOk = false;
+    results.intlError = String(e);
+  }
+
+  // Test media capability probes (must not crash when gkcodecs/lgpllibs/ffvpx omitted!)
+  try {
+    const v = document.createElement("video");
+    results.canVp9 = v.canPlayType('video/webm; codecs="vp9"');
+    results.canOgg = v.canPlayType('audio/ogg; codecs="opus"');
+    results.canMp4 = v.canPlayType('video/mp4; codecs="avc1.42E01E"');
+    results.mediaProbeOk = true;
+  } catch (e) {
+    results.mediaProbeOk = false;
+    results.mediaError = String(e);
+  }
+
+  // Test WebGL2 still works
+  try {
+    const c = document.createElement("canvas");
+    c.width = 64; c.height = 64;
+    const gl = c.getContext("webgl2");
+    results.webgl2 = !!gl && !!gl.getParameter(gl.VERSION);
+  } catch (e) {
+    results.webgl2 = false;
+  }
+
+  console.log("DROPIN_RESULT:" + JSON.stringify(results));
+  document.getElementById("out").textContent = JSON.stringify(results, null, 2);
+  window.close();
+})();
+</script>
+</body>
+</html>

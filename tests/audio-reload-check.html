@@ -1,0 +1,52 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>AudioContext Reload Check</title></head>
+<body>
+<script>
+const TOTAL_RUNS = 3;
+const run = Number(sessionStorage.getItem("audioreload_run") || "0") + 1;
+sessionStorage.setItem("audioreload_run", String(run));
+let fails = 0;
+
+function check(name, cond, detail) {
+  if (!cond) fails++;
+  console.log("audioreload " + (cond ? "PASS " : "FAIL ") + "run=" + run + " " + name + (detail ? " " + detail : ""));
+}
+
+async function runAudioCheck() {
+  try {
+    const ctx = new AudioContext();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    await Promise.race([
+      ctx.resume(),
+      new Promise((_, rej) => setTimeout(() => rej(new Error("resume timeout")), 2500)),
+    ]);
+    const start = performance.now();
+    while (performance.now() - start < 2000 && ctx.currentTime < 0.05) {
+      await new Promise(r => setTimeout(r, 40));
+    }
+    check("context-running", ctx.state === "running" && ctx.currentTime >= 0.05,
+      "state=" + ctx.state + " time=" + ctx.currentTime.toFixed(3));
+    if (run < TOTAL_RUNS && fails === 0) {
+      location.reload();
+      return;
+    }
+    await ctx.close();
+  } catch (e) {
+    fails++;
+    console.log("audioreload FAIL run=" + run + " exception " + (e && e.message ? e.message : String(e)));
+  }
+  sessionStorage.removeItem("audioreload_run");
+  console.log("audioreload done fails=" + fails);
+  window.close();
+}
+
+runAudioCheck();
+</script>
+</body>
+</html>

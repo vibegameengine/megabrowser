@@ -1,0 +1,209 @@
+.settings-screen {
+  min-height: 0;
+  flex: 1;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 28px 24px 72px;
+  background: var(--bg);
+}
+
+.settings-container {
+  max-width: 740px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.settings-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  row-gap: 10px;
+}
+
+.settings-head-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  row-gap: 8px;
+  min-width: 0;
+}
+
+.settings-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.settings-head h1 {
+  margin: 0;
+  font-size: clamp(20px, 4.5vw, 26px);
+  font-weight: 650;
+  line-height: 1.2;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.settings-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.settings-search-input {
+  width: 100%;
+  height: 40px;
+  padding: 0 38px 0 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  outline: 0;
+}
+
+.settings-search-input:focus {
+  border-color: var(--accent);
+}
+
+.settings-search-clear {
+  position: absolute;
+  right: 8px;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--chip);
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.settings-search-clear:hover {
+  color: var(--text);
+}
+
+.settings-screen .groups-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: auto;
+  min-height: 36px;
+  padding: 8px 14px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  line-height: 1.25;
+}
+
+.settings-screen .settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.settings-screen .settings-row > div:first-child {
+  min-width: 0;
+  flex: 1;
+}
+
+.settings-screen .settings-row-sub {
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: none;
+  line-height: 1.45;
+}
+
+.settings-dlss-card {
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--line));
+  background: color-mix(in srgb, var(--accent) 6%, var(--card-bg, var(--surface)));
+}
+
+.settings-advanced {
+  border-radius: 14px;
+  background: var(--card-bg, var(--surface));
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+
+.settings-advanced-summary {
+  padding: 16px 20px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+  user-select: none;
+  list-style-position: inside;
+}
+
+.settings-advanced-summary:hover {
+  background: color-mix(in srgb, var(--chip) 55%, transparent);
+}
+
+.settings-advanced-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 0 20px 20px;
+}
+
+.settings-advanced-body .settings-section {
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.settings-about-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.settings-empty-search {
+  padding: 28px 20px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--card-bg, var(--surface));
+  text-align: center;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.settings-inline-hint {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--accent);
+}
+
+@media (max-width: 640px) {
+  .settings-screen {
+    padding: 20px 14px 72px;
+  }
+
+  .settings-head {
+    flex-wrap: wrap;
+  }
+
+  .settings-screen .settings-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .settings-screen .import-widget {
+    align-items: flex-start;
+  }
+}

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Standard HTML Controls Check</title>
+<style>
+  body { font-family: system-ui, sans-serif; padding: 20px; background: #181820; color: #f0eff6; display: grid; gap: 14px; max-width: 720px; }
+  label { display: flex; align-items: center; gap: 12px; }
+  select, input, button { font-size: 14px; padding: 4px 8px; }
+  #scrollbox { height: 90px; overflow: auto; border: 1px solid #444; padding: 8px; }
+  #log { font-family: monospace; font-size: 12px; white-space: pre-wrap; background: #101016; padding: 10px; border: 1px solid #333; min-height: 60px; }
+</style>
+</head>
+<body>
+  <label>Select:
+    <select id="sel">
+      <option value="alpha">Alpha</option>
+      <option value="beta">Beta</option>
+      <option value="gamma">Gamma</option>
+      <optgroup label="Group">
+        <option value="delta">Delta</option>
+        <option value="epsilon" disabled>Epsilon (disabled)</option>
+      </optgroup>
+    </select>
+  </label>
+  <label>Date: <input id="dt" type="date" value="2026-12-15"></label>
+  <label>Time: <input id="tm" type="time" value="14:30"></label>
+  <label>DateTime: <input id="dtl" type="datetime-local" value="2026-12-15T14:30"></label>
+  <label>Color: <input id="clr" type="color" value="#6414c6"></label>
+  <label>Datalist:
+    <input id="dl-input" list="dl-items" placeholder="Type or click...">
+    <datalist id="dl-items">
+      <option value="Chrome"></option>
+      <option value="Firefox"></option>
+      <option value="MegaBrowser"></option>
+      <option value="Safari"></option>
+    </datalist>
+  </label>
+  <form id="vform">
+    <label>Required email: <input id="req-email" type="email" required placeholder="user@example.com"></label>
+    <button id="submit-btn" type="submit">Validate Form</button>
+  </form>
+  <div>
+    <button id="tip-btn" type="button" title="Standard HTML title tooltip works!">Hover me for title tooltip</button>
+    <input id="file-in" type="file">
+  </div>
+  <div id="scrollbox">
+    <div style="height: 360px;">Scrollable content line 1<br><br><br><br><br><br><br><br><br><br>Scrollable bottom</div>
+  </div>
+  <div id="log"></div>
+<script>
+const log = document.getElementById('log');
+function note(msg) { log.textContent += msg + '\n'; }
+document.getElementById('sel').addEventListener('change', e => note('select:' + e.target.value));
+document.getElementById('dt').addEventListener('change', e => note('date:' + e.target.value));
+document.getElementById('tm').addEventListener('change', e => note('time:' + e.target.value));
+document.getElementById('clr').addEventListener('change', e => note('color:' + e.target.value));
+document.getElementById('dl-input').addEventListener('change', e => note('datalist:' + e.target.value));
+document.getElementById('vform').addEventListener('submit', e => { e.preventDefault(); note('submit:ok'); });
+window.__controlsReady = true;
+</script>
+</body>
+</html>

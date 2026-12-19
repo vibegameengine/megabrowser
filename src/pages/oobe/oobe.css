@@ -1,0 +1,36 @@
+.welcome-screen {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.welcome-import-btn,
+.welcome-pill,
+.welcome-skip,
+.welcome-start {
+  white-space: nowrap;
+}
+
+.welcome-import-btn {
+  height: auto;
+  min-height: 36px;
+  padding: 8px 14px;
+  flex-shrink: 0;
+}
+
+.welcome-import-caption {
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: none;
+}
+
+@media (max-width: 640px) {
+  .welcome-import-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .welcome-pills {
+    flex-wrap: wrap;
+  }
+}

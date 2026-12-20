@@ -1,8 +1,67 @@
-# MegaBrowser
+<p align="center">
+  <a href="https://vibegameengine.github.io/megabrowser/">
+    <img src="docs/assets/readme-banner.webp" alt="MegaBrowser — Fast, lightweight Windows x64 browser built on Magma with DLSS 5 Neural Rendering" width="100%" />
+  </a>
+</p>
 
-Fast, lightweight Windows x64 web browser built on the **Magma** runtime ([Gecko](https://github.com/vibegameengine/firefox) layout/rendering + [V8](https://github.com/vibegameengine/v8) JavaScript engine + [Dawn](https://github.com/vibegameengine/dawn) WebGPU + multi-process e10s + Windows AppContainer sandbox).
+<p align="center">
+  <a href="https://vibegameengine.github.io/megabrowser/">
+    <img src="https://img.shields.io/badge/Website-vibegameengine.github.io-6214C4?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Official Website" />
+  </a>
+  <a href="https://github.com/vibegameengine/megabrowser/releases/tag/v0.1.0-alpha.1">
+    <img src="https://img.shields.io/badge/Release-0.1.0--alpha.1-FE6665?style=for-the-badge" alt="Latest Release" />
+  </a>
+  <a href="#neural-rendering-setup">
+    <img src="https://img.shields.io/badge/DLSS_5-Setup_Guide-6161F8?style=for-the-badge" alt="Neural Rendering Setup" />
+  </a>
+  <img src="https://img.shields.io/badge/Platform-Windows_x64-1e1e26?style=for-the-badge" alt="Windows x64" />
+</p>
 
-Current pre-release: **`0.1.0-alpha.1`** (Windows x64).
+<p align="center">
+  <a href="https://vibegameengine.github.io/megabrowser/"><strong>Official Website</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/vibegameengine/megabrowser/releases/download/v0.1.0-alpha.1/MegaBrowser-0.1.0-alpha.1-win-x64-setup.exe"><strong>Download Installer (77 MB)</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/vibegameengine/megabrowser/releases/download/v0.1.0-alpha.1/MegaBrowser-0.1.0-alpha.1-win-x64-portable.zip"><strong>Portable ZIP (110 MB)</strong></a>
+  &nbsp;·&nbsp;
+  <a href="#neural-rendering-setup"><strong>Neural Rendering Setup</strong></a>
+</p>
+
+---
+
+**MegaBrowser** is a fast, lightweight Windows x64 web browser built on the modular **Magma** runtime — combining [Gecko](https://github.com/vibegameengine/firefox) layout and WebRender with [V8 15.7](https://github.com/vibegameengine/v8), [Google Dawn](https://github.com/vibegameengine/dawn) WebGPU, multi-process e10s isolation, and the Windows AppContainer sandbox.
+
+> **Interactive site & benchmarks:** Visit **[vibegameengine.github.io/megabrowser](https://vibegameengine.github.io/megabrowser/)** for the interactive DLSS 5 before/after comparison slider, 2× loupe, and modular architecture explorer.
+
+## Why MegaBrowser
+
+| Metric | Result | Details |
+| :--- | :---: | :--- |
+| **Speedometer 3.1** | **+10% faster** | `28.1` desktop median (peak `28.7`) vs. Firefox `27.1` and Chrome `25.7` |
+| **Background Tabs RAM** | **2× less RAM** | Inactive tabs shrink from `85.6 MB` to `41.6 MB` Private Bytes in 4 s |
+| **Page Navigation** | **1.8× faster** | `18.7 ms` vs. Chrome `33.8 ms`, `34 ms` new tab, zero white flash frames |
+| **Windows Download** | **77 MB** | Compact installer with Windows Sandbox, V8 isolation & zero telemetry |
+
+## Built-in DLSS 5 Neural Rendering
+
+Run automatic neural rendering on WebGPU and WebGL 3D scenes with zero-copy GPU interop, optical-flow stability, and an isolated GPU process. Base releases ship lean with zero bundled proprietary DLLs or model weights — see **[Neural Rendering Setup](#neural-rendering-setup)** below to enable it.
+
+<p align="center">
+  <a href="https://vibegameengine.github.io/megabrowser/">
+    <img src="docs/assets/neural-rendering-compare.webp" alt="MegaBrowser WebGPU portrait comparing Standard WebGPU (left) and DLSS 5 Neural Rendering (right)" width="100%" />
+  </a>
+</p>
+<p align="center">
+  <sub>Single frozen WebGPU frame captured in MegaBrowser. <a href="https://vibegameengine.github.io/megabrowser/">Drag the interactive slider &amp; 2× loupe on the website →</a></sub>
+</p>
+
+## One Core. Three Focused Forms.
+
+| Layer | Role | Size / Stack |
+| :--- | :--- | :--- |
+| **MegaBrowser** | Full multi-process browser with isolated profiles, Windows Sandbox, extensions, and automatic tab memory saving | `77 MB` installer |
+| **Bedrock** | Stripped native game & desktop app runtime (CEF / Electron alternative) with instant cold start | `54–62 MB` runtime |
+| **Magma** | Modular web runtime pairing Gecko layout & WebRender with V8 15.7, Dawn WebGPU, HTTP/3, and sandboxing | Gecko + V8 15.7 + Dawn |
 
 ## Highlights
 

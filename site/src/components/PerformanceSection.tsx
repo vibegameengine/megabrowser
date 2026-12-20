@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { SiteCopy } from '../content';
 import { useInViewOnce } from '../hooks/useMotion';
+import { MineralCanvas } from './MineralCanvas';
 
 interface PerformanceSectionProps {
   copy: SiteCopy['performance'];
@@ -13,6 +14,7 @@ export function PerformanceSection({ copy }: PerformanceSectionProps) {
 
   return (
     <section id="benchmarks" ref={sectionRef} className="section-band section-obsidian-soft">
+      <MineralCanvas theme="dark" />
       <div className="section-inner">
         <div className={`section-header reveal${visible ? ' is-visible' : ''}`}>
           <span className="eyebrow eyebrow-muted">{copy.eyebrow}</span>

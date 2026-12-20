@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { useInViewOnce, useSectionProgress } from '../hooks/useMotion';
 import { LayerId, SiteCopy } from '../content';
+import { MineralCanvas } from './MineralCanvas';
 
 interface ArchitectureSectionProps {
   copy: SiteCopy['architecture'];
@@ -24,6 +25,7 @@ export function ArchitectureSection({ copy }: ArchitectureSectionProps) {
 
   return (
     <section id="architecture" ref={sectionRef} className="section-band section-mineral">
+      <MineralCanvas theme="light" />
       <div className="section-inner">
         <div className={`section-header reveal${visible ? ' is-visible' : ''}`}>
           <span className="eyebrow eyebrow-violet">{copy.eyebrow}</span>

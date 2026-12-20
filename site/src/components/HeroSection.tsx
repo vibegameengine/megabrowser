@@ -1,7 +1,8 @@
-import { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent, useEffect, useRef, useState } from 'react';
+import { KeyboardEvent, PointerEvent, useEffect, useRef, useState } from 'react';
 import { SiteCopy } from '../content';
 import { prefersReducedMotion } from '../hooks/useMotion';
 import { BrandMark, WindowChromeControls } from './BrandMark';
+import { MineralCanvas } from './MineralCanvas';
 
 interface HeroSectionProps {
   copy: SiteCopy['hero'];
@@ -83,23 +84,39 @@ function handleSliderKey(event: KeyboardEvent<HTMLButtonElement>, setSplit: (fn:
   }
 }
 
+interface SetupCalloutProps {
+  note: SiteCopy['hero']['setupNote'];
+}
+
+function SetupCallout({ note }: SetupCalloutProps) {
+  return (
+    <div className="nr-setup-bar">
+      <div className="nr-setup-copy">
+        <span className="nr-setup-badge">{note.badge}</span>
+        <div className="nr-setup-title">{note.title}</div>
+        <p className="nr-setup-body">{note.body}</p>
+      </div>
+      <a
+        href={note.href}
+        target="_blank"
+        rel="noreferrer"
+        className="nr-setup-link"
+      >
+        <span>{note.cta}</span>
+        <span aria-hidden="true">↗</span>
+      </a>
+    </div>
+  );
+}
+
 export function HeroSection({ copy, mediaBase }: HeroSectionProps) {
   const viewportRef = useRef<HTMLDivElement>(null);
-  const [pointer, setPointer] = useState({ x: 36, y: 58 });
   const [split, setSplit] = useState(50);
   const [dragging, setDragging] = useState(false);
   const [loupeOn, setLoupeOn] = useState(false);
   const [loupeState, setLoupeState] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
 
   useInitialSweep(setSplit);
-
-  const handleSectionMove = (event: MouseEvent<HTMLElement>) => {
-    const rect = event.currentTarget.getBoundingClientRect();
-    setPointer({
-      x: ((event.clientX - rect.left) / rect.width) * 100,
-      y: ((event.clientY - rect.top) / rect.height) * 100,
-    });
-  };
 
   const updateFromClientX = (clientX: number) => {
     const rect = viewportRef.current?.getBoundingClientRect();
@@ -127,17 +144,12 @@ export function HeroSection({ copy, mediaBase }: HeroSectionProps) {
     setDragging(false);
   };
 
-  const auraStyle = {
-    '--mx': `${pointer.x.toFixed(1)}%`,
-    '--my': `${pointer.y.toFixed(1)}%`,
-  } as CSSProperties;
-
   const beforeUrl = `${mediaBase}eva-before.webp`;
   const afterUrl = `${mediaBase}eva-after.webp`;
 
   return (
-    <section id="overview" className="hero-section" onMouseMove={handleSectionMove}>
-      <div className="hero-aura" style={auraStyle} aria-hidden="true" />
+    <section id="overview" className="hero-section">
+      <MineralCanvas theme="dark" />
 
       <div className="hero-header">
         <span className="eyebrow eyebrow-gradient">{copy.eyebrow}</span>
@@ -231,6 +243,8 @@ export function HeroSection({ copy, mediaBase }: HeroSectionProps) {
             </div>
           ))}
         </div>
+
+        <SetupCallout note={copy.setupNote} />
       </div>
     </section>
   );

@@ -1,13 +1,15 @@
 :root {
-  --bg-obsidian: #09080f;
-  --bg-obsidian-soft: #0d0c14;
-  --bg-obsidian-card: rgba(23, 22, 34, 0.78);
-  --bg-mineral: #f6f5f9;
+  --bg-obsidian: #1c1926;
+  --bg-obsidian-soft: #181522;
+  --bg-obsidian-card: rgba(30, 29, 40, 0.82);
+  --bg-mineral: #eeebed;
   --bg-mineral-pure: #ffffff;
-  --ink-light: #f5f4fa;
-  --ink-light-muted: #9e9ab4;
-  --ink-dark: #14131c;
-  --ink-dark-muted: #656079;
+  --mineral-dark-scrim: rgba(20, 18, 28, 0.42);
+  --mineral-light-scrim: rgba(238, 235, 237, 0.52);
+  --ink-light: #f1eff8;
+  --ink-light-muted: #a19db3;
+  --ink-dark: #1c1530;
+  --ink-dark-muted: #6b6680;
   --line-dark: rgba(255, 255, 255, 0.1);
   --line-dark-strong: rgba(255, 255, 255, 0.18);
   --line-light: rgba(20, 19, 28, 0.1);

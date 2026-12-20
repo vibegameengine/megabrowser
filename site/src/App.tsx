@@ -1,4 +1,6 @@
 import { CSSProperties } from 'react';
+import mineralDarkUrl from './assets/mineral-dark.webp';
+import mineralLightUrl from './assets/mineral-light.webp';
 import { ArchitectureSection } from './components/ArchitectureSection';
 import { DownloadSection } from './components/DownloadSection';
 import { HeroSection } from './components/HeroSection';
@@ -14,7 +16,8 @@ export function App() {
   const mediaBase = `${import.meta.env.BASE_URL}media/`;
 
   const shellStyle = {
-    '--mineral-light-url': `url("${mediaBase}mineral-light.webp")`,
+    '--mineral-dark-url': `url("${mineralDarkUrl}")`,
+    '--mineral-light-url': `url("${mineralLightUrl}")`,
   } as CSSProperties;
 
   return (

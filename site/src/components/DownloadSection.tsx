@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import { SiteCopy } from '../content';
 import { useInViewOnce } from '../hooks/useMotion';
 import { BrandMark } from './BrandMark';
+import { MineralCanvas } from './MineralCanvas';
 
 interface DownloadSectionProps {
   copy: SiteCopy['download'];
@@ -9,6 +10,7 @@ interface DownloadSectionProps {
 }
 
 const REPO_URL = 'https://github.com/vibegameengine/megabrowser';
+const SETUP_GUIDE_URL = `${REPO_URL}#neural-rendering-setup`;
 
 export function DownloadSection({ copy, mediaBase }: DownloadSectionProps) {
   const sectionRef = useRef<HTMLElement>(null);
@@ -16,6 +18,7 @@ export function DownloadSection({ copy, mediaBase }: DownloadSectionProps) {
 
   return (
     <section id="download" ref={sectionRef} className="section-band section-mineral download-section">
+      <MineralCanvas theme="light" />
       <div className="section-inner">
         <div className={`reveal${visible ? ' is-visible' : ''}`}>
           <div className="monolith-frame">
@@ -62,6 +65,9 @@ export function DownloadSection({ copy, mediaBase }: DownloadSectionProps) {
           <div className="footer-links">
             <a href={REPO_URL} target="_blank" rel="noreferrer">
               {copy.footerLinks.github}
+            </a>
+            <a href={SETUP_GUIDE_URL} target="_blank" rel="noreferrer">
+              {copy.footerLinks.setupGuide}
             </a>
             <a href="#architecture">{copy.footerLinks.architecture}</a>
             <a href="#benchmarks">{copy.footerLinks.benchmarks}</a>

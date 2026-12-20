@@ -36,6 +36,13 @@ export interface SiteCopy {
     loupeActive: string;
     captureNote: string;
     specs: Array<{ title: string; detail: string }>;
+    setupNote: {
+      badge: string;
+      title: string;
+      body: string;
+      cta: string;
+      href: string;
+    };
   };
   architecture: {
     eyebrow: string;
@@ -79,6 +86,7 @@ export interface SiteCopy {
     footerBrand: string;
     footerLinks: {
       github: string;
+      setupGuide: string;
       architecture: string;
       benchmarks: string;
       security: string;
@@ -113,6 +121,13 @@ export const SITE_COPY: SiteCopy = {
       { title: 'Motion-Stable', detail: 'Real-time optical flow' },
       { title: 'Any 3D Site', detail: 'WebGPU & WebGL' },
     ],
+    setupNote: {
+      badge: 'FOR USERS & AGENTS',
+      title: 'Installing DLSS 5 & OpenDLSS-NR',
+      body: 'MegaBrowser ships lean with zero bundled weights. Use official NVIDIA DLSS 5 / NGX DLLs from NVIDIA RTX Remix, Streamline, or GeForce drivers — or run OpenDLSS-NR with any compatible open-source weights.',
+      cta: 'Read Setup Guide on GitHub',
+      href: 'https://github.com/vibegameengine/megabrowser#neural-rendering-setup',
+    },
   },
   architecture: {
     eyebrow: 'MODULAR ARCHITECTURE',
@@ -191,6 +206,7 @@ export const SITE_COPY: SiteCopy = {
     footerBrand: 'MegaBrowser · Built on Magma',
     footerLinks: {
       github: 'GitHub',
+      setupGuide: 'Setup Guide',
       architecture: 'Architecture',
       benchmarks: 'Benchmarks',
       security: 'Security',

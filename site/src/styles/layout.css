@@ -111,31 +111,44 @@
 .section-band {
   position: relative;
   padding: 132px 24px;
+  overflow: hidden;
+}
+
+.mineral-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  z-index: 0;
 }
 
 .section-obsidian {
-  background: var(--bg-obsidian);
+  background-color: var(--bg-obsidian);
+  background-image: linear-gradient(var(--mineral-dark-scrim), var(--mineral-dark-scrim)), var(--mineral-dark-url);
+  background-position: center;
+  background-size: 100% 100%, 512px 512px;
+  background-repeat: no-repeat, repeat;
   color: var(--ink-light);
 }
 
 .section-obsidian-soft {
-  background: var(--bg-obsidian-soft);
+  background-color: var(--bg-obsidian-soft);
+  background-image: linear-gradient(var(--mineral-dark-scrim), var(--mineral-dark-scrim)), var(--mineral-dark-url);
+  background-position: center;
+  background-size: 100% 100%, 512px 512px;
+  background-repeat: no-repeat, repeat;
   color: var(--ink-light);
 }
 
 .section-mineral {
-  background: var(--bg-mineral);
+  background-color: var(--bg-mineral);
+  background-image: linear-gradient(var(--mineral-light-scrim), var(--mineral-light-scrim)), var(--mineral-light-url);
+  background-position: center;
+  background-size: 100% 100%, 512px 512px;
+  background-repeat: no-repeat, repeat;
   color: var(--ink-dark);
-}
-
-.section-mineral::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background-image: var(--mineral-light-url);
-  background-size: 420px;
-  opacity: 0.34;
-  pointer-events: none;
 }
 
 .section-inner {

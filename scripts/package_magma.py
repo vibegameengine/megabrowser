@@ -278,12 +278,30 @@ def build_omnijar(src_bin: Path, omni_path: Path, out_dir: Path) -> int:
     return count
 
 
+def copy_nr_runtime(src_bin: Path, out_dir: Path, nr_kernels_dir: Path | None):
+    nr_dll = src_bin / "magma_nr.dll"
+    if not nr_dll.is_file():
+        return
+    nr_dst = out_dir / "extensions" / "magma-nr"
+    copy_file(nr_dll, nr_dst / "magma_nr.dll")
+    if nr_kernels_dir is None or not nr_kernels_dir.is_dir():
+        return
+    for sub, ext in (("shaders", ".spv"), ("ptx", ".ptx")):
+        sub_src = nr_kernels_dir / sub
+        if not sub_src.is_dir():
+            continue
+        for item in sorted(sub_src.iterdir()):
+            if item.is_file() and item.suffix.lower() == ext:
+                copy_file(item, nr_dst / "nr_kernels" / sub / item.name)
+
+
 def package_profile(
     src_bin: Path,
     out_dir: Path,
     profile: str,
     measure_compressed: bool,
     use_omnijar: bool = True,
+    nr_kernels_dir: Path | None = None,
 ):
     if out_dir.exists():
         shutil.rmtree(out_dir, ignore_errors=True)
@@ -360,6 +378,7 @@ def package_profile(
                     copy_file(rpath / fn, devtools_dst / rel_dir / fn)
         copy_file(host_dir / "vge_bedrock.dll", out_dir / "vge_bedrock.dll")
         copy_tree_filtered(repo_root / "dist", out_dir / "dist")
+        copy_nr_runtime(src_bin, out_dir, nr_kernels_dir)
 
         app_ini = out_dir / "application.ini"
         if app_ini.is_file():
@@ -476,6 +495,11 @@ def main():
     ap.add_argument("--compress", action="store_true")
     ap.add_argument("--flat", action="store_true", help="Disable omni.ja packing for megabrowser")
     ap.add_argument(
+        "--nr-kernels",
+        default=os.environ.get("MAGMA_NR_KERNELS_DIR", ""),
+        help="Optional directory containing nr_kernels/shaders/*.spv and ptx/*.ptx",
+    )
+    ap.add_argument(
         "--profiles",
         nargs="+",
         default=["megabrowser"],
@@ -485,8 +509,16 @@ def main():
 
     src_bin = Path(args.src)
     out_root = Path(args.out)
+    nr_kernels_dir = Path(args.nr_kernels) if args.nr_kernels.strip() else None
     for prof in args.profiles:
-        package_profile(src_bin, out_root / prof, prof, args.compress, use_omnijar=not args.flat)
+        package_profile(
+            src_bin,
+            out_root / prof,
+            prof,
+            args.compress,
+            use_omnijar=not args.flat,
+            nr_kernels_dir=nr_kernels_dir,
+        )
 
 
 if __name__ == "__main__":

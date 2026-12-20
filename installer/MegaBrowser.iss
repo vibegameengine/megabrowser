@@ -49,6 +49,7 @@ RestartApplications=no
 OutputDir={#MyOutputDir}
 OutputBaseFilename={#MyOutputBaseFilename}
 SetupIconFile=..\host\megabrowser.ico
+WizardImageFile=wizard-large.bmp
 WizardSmallImageFile=wizard-small.bmp
 UninstallDisplayIcon={app}\{#MyAppExeName}
 UninstallDisplayName={#MyAppName}
@@ -57,7 +58,10 @@ SolidCompression=yes
 LZMAUseSeparateProcess=yes
 LZMADictionarySize=65536
 WizardStyle=modern
-VersionInfoVersion={#MyAppVersion}.0
+#ifndef MyAppFileVersion
+  #define MyAppFileVersion MyAppVersion + ".0"
+#endif
+VersionInfoVersion={#MyAppFileVersion}
 VersionInfoCompany={#MyAppPublisher}
 VersionInfoProductName={#MyAppName}
 VersionInfoDescription={#MyAppName} Setup

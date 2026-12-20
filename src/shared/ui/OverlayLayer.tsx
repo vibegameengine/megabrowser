@@ -2,10 +2,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useI18n } from '../../i18n/i18n.tsx';
 import { MenuIcon } from './MenuIcons.tsx';
 import { MenuZoomBar } from './MenuZoomBar.tsx';
+import { ToastView, TooltipView } from './OverlayNotifications.tsx';
 import {
-  clearToastOverlay,
   closeMenuOverlay,
-  closeTooltipOverlay,
   expandOverlayRect,
   focusOverlayHost,
   invokeMenuOverlayAction,
@@ -14,8 +13,6 @@ import {
   type MenuEntrySpec,
   type MenuItemSpec,
   type MenuOverlayState,
-  type ToastOverlayState,
-  type TooltipOverlayState,
 } from './overlayStore.ts';
 
 function publishUnionOverlay(primary: HTMLElement, secondary: HTMLElement | null): void {
@@ -169,6 +166,55 @@ function renderMenuEntries(
   });
 }
 
+function handleContextMenuKeyDown(
+  event: React.KeyboardEvent<HTMLDivElement>,
+  opts: {
+    el: HTMLDivElement | null;
+    idxRef: React.MutableRefObject<number>;
+    hasSub: boolean;
+    closeSub: () => void;
+    anchor: HTMLElement;
+  },
+): void {
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    event.stopPropagation();
+    if (opts.hasSub) {
+      opts.closeSub();
+      return;
+    }
+    closeMenuOverlay();
+    opts.anchor.focus();
+    return;
+  }
+  if (event.key === 'ArrowLeft' && opts.hasSub) {
+    event.preventDefault();
+    opts.closeSub();
+    opts.el?.focus();
+    return;
+  }
+  if (!opts.el) return;
+  const buttons = [...opts.el.querySelectorAll<HTMLButtonElement>('.menu-item:not(:disabled)')];
+  if (!buttons.length) return;
+  if (event.key === 'ArrowDown') {
+    event.preventDefault();
+    opts.idxRef.current = (opts.idxRef.current + 1) % buttons.length;
+    buttons[opts.idxRef.current].focus();
+  } else if (event.key === 'ArrowUp') {
+    event.preventDefault();
+    opts.idxRef.current = (opts.idxRef.current - 1 + buttons.length) % buttons.length;
+    buttons[opts.idxRef.current].focus();
+  } else if (event.key === 'Home') {
+    event.preventDefault();
+    opts.idxRef.current = 0;
+    buttons[0].focus();
+  } else if (event.key === 'End') {
+    event.preventDefault();
+    opts.idxRef.current = buttons.length - 1;
+    buttons[opts.idxRef.current].focus();
+  }
+}
+
 function ContextMenuView({ menu }: { menu: MenuOverlayState }) {
   const ref = useRef<HTMLDivElement>(null);
   const subRef = useRef<HTMLDivElement>(null);
@@ -193,9 +239,19 @@ function ContextMenuView({ menu }: { menu: MenuOverlayState }) {
       }
     };
     relayout();
-    if (!subState) el.focus();
+    let raf = 0;
+    if (!subState) {
+      focusOverlayHost();
+      el.focus();
+      raf = window.requestAnimationFrame(() => {
+        if (!el.contains(document.activeElement)) el.focus();
+      });
+    }
     window.addEventListener('resize', relayout);
-    return () => window.removeEventListener('resize', relayout);
+    return () => {
+      if (raf) window.cancelAnimationFrame(raf);
+      window.removeEventListener('resize', relayout);
+    };
   }, [menu, subState]);
 
   const openSub = (idx: number, item: MenuItemSpec, target: HTMLElement) => {
@@ -207,44 +263,13 @@ function ContextMenuView({ menu }: { menu: MenuOverlayState }) {
   };
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      event.stopPropagation();
-      if (subState) {
-        setSubState(null);
-        return;
-      }
-      closeMenuOverlay();
-      menu.anchor.focus();
-      return;
-    }
-    if (event.key === 'ArrowLeft' && subState) {
-      event.preventDefault();
-      setSubState(null);
-      ref.current?.focus();
-      return;
-    }
-    const el = ref.current;
-    if (!el) return;
-    const buttons = [...el.querySelectorAll<HTMLButtonElement>('.menu-item:not(:disabled)')];
-    if (!buttons.length) return;
-    if (event.key === 'ArrowDown') {
-      event.preventDefault();
-      idxRef.current = (idxRef.current + 1) % buttons.length;
-      buttons[idxRef.current].focus();
-    } else if (event.key === 'ArrowUp') {
-      event.preventDefault();
-      idxRef.current = (idxRef.current - 1 + buttons.length) % buttons.length;
-      buttons[idxRef.current].focus();
-    } else if (event.key === 'Home') {
-      event.preventDefault();
-      idxRef.current = 0;
-      buttons[0].focus();
-    } else if (event.key === 'End') {
-      event.preventDefault();
-      idxRef.current = buttons.length - 1;
-      buttons[idxRef.current].focus();
-    }
+    handleContextMenuKeyDown(event, {
+      el: ref.current,
+      idxRef,
+      hasSub: !!subState,
+      closeSub: () => setSubState(null),
+      anchor: menu.anchor,
+    });
   };
 
   return (
@@ -276,8 +301,11 @@ function AskMenuView({ menu }: { menu: Extract<ActiveMenuOverlay, { kind: 'ask' 
   }, [menu]);
 
   useLayoutEffect(() => {
-    const el = ref.current;
-    if (el) layoutPopover(el, menu.box);
+    const relayout = () => {
+      const el = ref.current;
+      if (el) layoutPopover(el, menu.box);
+    };
+    relayout();
     focusOverlayHost();
     inputRef.current?.focus();
     inputRef.current?.select();
@@ -285,7 +313,11 @@ function AskMenuView({ menu }: { menu: Extract<ActiveMenuOverlay, { kind: 'ask' 
       inputRef.current?.focus();
       inputRef.current?.select();
     });
-    return () => window.cancelAnimationFrame(raf);
+    window.addEventListener('resize', relayout);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.removeEventListener('resize', relayout);
+    };
   }, [menu]);
 
   const finish = (result: string | null) => {
@@ -330,11 +362,27 @@ function ConfirmMenuView({ menu }: { menu: Extract<ActiveMenuOverlay, { kind: 'c
   const { t } = useI18n();
   const ref = useRef<HTMLDivElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const confirmRef = useRef<HTMLButtonElement>(null);
 
   useLayoutEffect(() => {
-    const el = ref.current;
-    if (el) layoutPopover(el, menu.box);
+    const relayout = () => {
+      const el = ref.current;
+      if (el) layoutPopover(el, menu.box);
+    };
+    relayout();
+    focusOverlayHost();
+    const focusCancel = () => {
+      if (!ref.current?.contains(document.activeElement)) cancelRef.current?.focus();
+    };
     cancelRef.current?.focus();
+    const raf = window.requestAnimationFrame(focusCancel);
+    window.addEventListener('focus', focusCancel);
+    window.addEventListener('resize', relayout);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.removeEventListener('focus', focusCancel);
+      window.removeEventListener('resize', relayout);
+    };
   }, [menu]);
 
   const finish = (ok: boolean) => {
@@ -349,6 +397,11 @@ function ConfirmMenuView({ menu }: { menu: Extract<ActiveMenuOverlay, { kind: 'c
         event.preventDefault();
         event.stopPropagation();
         finish(false);
+      } else if (event.key === 'Tab') {
+        event.preventDefault();
+        event.stopPropagation();
+        const next = document.activeElement === cancelRef.current ? confirmRef.current : cancelRef.current;
+        next?.focus();
       }
     };
     document.addEventListener('keydown', onKey, true);
@@ -364,6 +417,7 @@ function ConfirmMenuView({ menu }: { menu: Extract<ActiveMenuOverlay, { kind: 'c
           {menu.cancelLabel ?? t('dialog.cancel')}
         </button>
         <button
+          ref={confirmRef}
           className={`menu-button${menu.danger ? ' danger-primary' : ' primary'}`}
           type="button"
           onClick={() => finish(true)}
@@ -371,90 +425,6 @@ function ConfirmMenuView({ menu }: { menu: Extract<ActiveMenuOverlay, { kind: 'c
           {menu.actionLabel}
         </button>
       </div>
-    </div>
-  );
-}
-
-function ToastView({ toast }: { toast: ToastOverlayState }) {
-  const { t } = useI18n();
-  const ref = useRef<HTMLDivElement>(null);
-
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el || !toast.inBarOnly) return;
-    const r = el.getBoundingClientRect();
-    expandOverlayRect({
-      x: Math.max(0, Math.floor(r.left) - 2),
-      y: Math.max(0, Math.floor(r.top) - 2),
-      w: Math.ceil(r.width) + 4,
-      h: Math.ceil(r.height) + 4,
-    });
-  }, [toast]);
-
-  return (
-    <div ref={ref} className={`mb-toast${toast.inBarOnly ? ' top-docked' : ''}`} role="status">
-      <span>{toast.message}</span>
-      {toast.undo ? (
-        <button
-          className="mb-toast-undo"
-          type="button"
-          onClick={() => {
-            const fn = toast.undo;
-            clearToastOverlay();
-            fn?.();
-          }}
-        >
-          {t('dialog.undo')}
-        </button>
-      ) : null}
-    </div>
-  );
-}
-
-function TooltipView({ tooltip }: { tooltip: TooltipOverlayState }) {
-  const ref = useRef<HTMLDivElement>(null);
-
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const box = tooltip.anchor.getBoundingClientRect();
-    el.style.left = '0px';
-    el.style.top = `${Math.round(box.bottom) + 8}px`;
-    const measured = el.getBoundingClientRect();
-    const centered = Math.round(box.left + box.width / 2 - measured.width / 2);
-    const clampedLeft = Math.max(8, Math.min(centered, window.innerWidth - Math.ceil(measured.width) - 8));
-    el.style.left = `${clampedLeft}px`;
-    const r = el.getBoundingClientRect();
-    expandOverlayRect({
-      x: Math.max(0, Math.floor(r.left) - 1),
-      y: Math.max(0, Math.floor(r.top) - 1),
-      w: Math.ceil(r.width) + 2,
-      h: Math.ceil(r.height) + 2,
-    });
-  }, [tooltip]);
-
-  useEffect(() => {
-    const startWidth = window.innerWidth;
-    const onBlur = () => closeTooltipOverlay();
-    const onResize = () => {
-      if (window.innerWidth !== startWidth) closeTooltipOverlay();
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') closeTooltipOverlay();
-    };
-    window.addEventListener('blur', onBlur);
-    window.addEventListener('resize', onResize);
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('blur', onBlur);
-      window.removeEventListener('resize', onResize);
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [tooltip]);
-
-  return (
-    <div ref={ref} className="status-tooltip" role="tooltip" data-testid="status-tooltip">
-      {tooltip.text}
     </div>
   );
 }

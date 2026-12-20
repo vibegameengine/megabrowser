@@ -156,6 +156,9 @@ html[data-private='1'] {
   --accent: #b3a4ff;
   --accent-soft: #8f7eff;
   --card-bg: rgba(27, 23, 41, 0.92);
+  --mineral-color: #161322;
+  --mineral-image: url("../shared/assets/mineral-surface-dark-v1.webp");
+  --mineral-scrim: rgba(18, 16, 27, 0.62);
   --new-tab-bg: #3a2e55;
   --new-tab-border: #59477c;
   --new-tab-ink: #efe7ff;
@@ -294,7 +297,7 @@ kbd { font: inherit; font-size: 13px; padding: 3px 8px; border-radius: 6px; back
 .page-area { flex: 1; background: var(--surface); }
 
 .menu {
-  position: fixed; z-index: 100; min-width: 230px; max-width: 320px; max-height: calc(100vh - 54px);
+  position: fixed; z-index: 100; min-width: 230px; max-width: 320px; max-height: max(260px, calc(100vh - 54px));
   overflow-x: hidden; overflow-y: auto; padding: 6px; border-radius: 12px;
   background: var(--surface); border: 1px solid var(--line); box-shadow: 0 12px 32px rgba(20, 16, 40, 0.18);
   outline: none;
@@ -345,7 +348,7 @@ kbd { font: inherit; font-size: 13px; padding: 3px 8px; border-radius: 6px; back
 .menu-item-shortcut { margin-left: 16px; font-size: 12px; color: var(--muted); white-space: nowrap; }
 .menu-item-arrow { margin-left: 10px; color: var(--muted); font-size: 14px; line-height: 1; }
 .menu-separator { height: 1px; margin: 6px 4px; background: var(--line); }
-.menu.ask { width: 300px; padding: 14px; }
+.menu.ask { width: 300px; padding: 14px; max-height: none; }
 .menu-title { font-weight: 600; margin-bottom: 10px; }
 .menu-input {
   width: 100%; height: 34px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line);

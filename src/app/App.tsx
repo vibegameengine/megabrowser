@@ -19,6 +19,7 @@ import type { ShellRuntime } from '../features/shell/shellRuntime.ts';
 import { setSiteMutedInShell, setTabsMutedInShell } from '../features/tabs/shellTabActions.ts';
 import { startTabStripDrag } from '../features/tabs/tabDrag.ts';
 import { hostOf } from '../shared/lib/url.ts';
+import { hostTopBarHeight } from '../shared/api/hostPageActions.ts';
 
 function isDragArea(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
@@ -257,11 +258,16 @@ export function App(props: { runtime: ShellRuntime }) {
   const sidebarWidth = settings.sidebarWidth ?? DEFAULT_SIDEBAR_WIDTH;
   const sidebarCompact = !!settings.sidebarCompact;
   const dockedSidebarW = verticalTabs ? (sidebarCompact ? COMPACT_RAIL_WIDTH : sidebarWidth) : 0;
+  const showBookmarksBar = rt.model.settings().showBookmarksBar && !rt.privateWindow && rt.view.kind !== 'oobe';
   const tabStripProps = buildTabStripProps({ rt, menuCtx, clearSelected: clearSelectedTabs, faviconUrl, fetchSnapshot });
 
   useEffect(() => {
     document.documentElement.style.setProperty('--sidebar-w', `${dockedSidebarW}px`);
   }, [dockedSidebarW]);
+
+  useEffect(() => {
+    if (rt.host.available) hostTopBarHeight(rt.host, showBookmarksBar ? 75 : 45);
+  }, [rt.host, showBookmarksBar]);
 
   useEffect(() => {
     if (rt.privateWindow) document.documentElement.dataset.private = '1';
@@ -349,7 +355,7 @@ export function App(props: { runtime: ShellRuntime }) {
         onCloseWindow={(el) => rt.closeCurrentWindow(el)}
         tabStrip={tabStripProps}
       />
-      {rt.model.settings().showBookmarksBar && !rt.privateWindow && rt.view.kind !== 'oobe' ? (
+      {showBookmarksBar ? (
         <BookmarksBar
           model={rt.model}
           offsetLeft={dockedSidebarW}

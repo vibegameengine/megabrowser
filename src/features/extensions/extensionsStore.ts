@@ -4,6 +4,7 @@ import type {
   MbExtensionsActionResult,
   MbExtensionsStatus,
   MbNrAutoPatch,
+  MbNrAutoStatus,
   MbTabNrMode,
   MbWebExtension,
 } from '../../shared/api/extensionsTypes.ts';
@@ -41,6 +42,38 @@ function toOrigin(raw: string): string {
 }
 
 const PINNED_HINT_KEY = 'megabrowser.nr.lastPinned';
+
+function mergeAutoPatch(cur: MbNrAutoStatus, patch: MbNrAutoPatch): MbNrAutoStatus {
+  return {
+    ...cur,
+    ...(patch.enabled !== undefined ? { enabled: patch.enabled } : {}),
+    ...(patch.intensity !== undefined ? { intensity: patch.intensity } : {}),
+    ...(patch.localTone !== undefined ? { localTone: patch.localTone } : {}),
+    ...(patch.localStructure !== undefined ? { localStructure: patch.localStructure } : {}),
+    ...(patch.skinStructure !== undefined ? { skinStructure: patch.skinStructure } : {}),
+    ...(patch.colorStrength !== undefined ? { colorStrength: patch.colorStrength } : {}),
+    ...(patch.paperWhite !== undefined ? { paperWhite: patch.paperWhite } : {}),
+    ...(patch.quality !== undefined ? { quality: patch.quality } : {}),
+    ...(patch.style !== undefined ? { style: patch.style } : {}),
+    ...(patch.passes !== undefined ? { passes: patch.passes } : {}),
+    ...(patch.temporal !== undefined ? { temporal: patch.temporal } : {}),
+    ...(patch.splitEnabled !== undefined ? { splitEnabled: patch.splitEnabled } : {}),
+    ...(patch.splitPos !== undefined ? { splitPos: patch.splitPos } : {}),
+  };
+}
+
+function mergeAutoTelemetry(cur: MbNrAutoStatus, incoming: MbNrAutoStatus): MbNrAutoStatus {
+  return {
+    ...cur,
+    working: incoming.working,
+    framesProcessed: incoming.framesProcessed,
+    width: incoming.width,
+    height: incoming.height,
+    backend: incoming.backend,
+    gpuMs: incoming.gpuMs,
+    statusCode: incoming.statusCode,
+  };
+}
 
 function readPinnedHint(): boolean {
   try {
@@ -83,6 +116,9 @@ export class ExtensionsController {
   private activeAutoTabId = '';
   private activeAutoUrl = '';
   private lastSyncedTabKey = '';
+  private autoNrSeq = 0;
+  private pendingAutoPatch: MbNrAutoPatch | null = null;
+  private autoFlushPromise: Promise<MbExtensionsActionResult> | null = null;
   private readonly deps: ExtensionsStoreDeps;
 
   constructor(deps: ExtensionsStoreDeps) {
@@ -91,9 +127,10 @@ export class ExtensionsController {
 
   async refresh(): Promise<void> {
     if (!this.deps.host.available) return;
+    const seq = this.autoNrSeq;
     const data = await fetchExtensionsStatus(this.deps.host, this.deps.getIdentityId());
     if (data) {
-      this.status = data;
+      this.applyIncomingStatus(data, seq !== this.autoNrSeq || this.pendingAutoPatch !== null || this.autoFlushPromise !== null);
       this.lastKnownPinned = data.nr.pinned;
       writePinnedHint(data.nr.pinned);
       this.deps.onUpdate();
@@ -150,39 +187,70 @@ export class ExtensionsController {
     } else if (patch.splitEnabled === false || patch.enabled === false) {
       this.splitBarVisible = false;
     }
+    this.autoNrSeq += 1;
     if (this.status?.nr.autoNr) {
       this.status = {
         ...this.status,
         nr: {
           ...this.status.nr,
-          autoNr: {
-            ...this.status.nr.autoNr,
-            ...(patch.enabled !== undefined ? { enabled: patch.enabled } : {}),
-            ...(patch.intensity !== undefined ? { intensity: patch.intensity } : {}),
-            ...(patch.localTone !== undefined ? { localTone: patch.localTone } : {}),
-            ...(patch.localStructure !== undefined ? { localStructure: patch.localStructure } : {}),
-            ...(patch.skinStructure !== undefined ? { skinStructure: patch.skinStructure } : {}),
-            ...(patch.colorStrength !== undefined ? { colorStrength: patch.colorStrength } : {}),
-            ...(patch.paperWhite !== undefined ? { paperWhite: patch.paperWhite } : {}),
-            ...(patch.quality !== undefined ? { quality: patch.quality } : {}),
-            ...(patch.style !== undefined ? { style: patch.style } : {}),
-            ...(patch.temporal !== undefined ? { temporal: patch.temporal } : {}),
-            ...(patch.splitEnabled !== undefined ? { splitEnabled: patch.splitEnabled } : {}),
-            ...(patch.splitPos !== undefined ? { splitPos: patch.splitPos } : {}),
-          },
+          autoNr: mergeAutoPatch(this.status.nr.autoNr, patch),
         },
       };
       this.deps.onUpdate();
     }
-    const res = await updateNrAutoConfig(this.deps.host, this.deps.getIdentityId(), patch);
-    if (res.status) {
-      this.status = res.status;
-      this.deps.onUpdate();
-    } else if (!res.ok) {
-      this.lastError = res.error ?? res.code ?? 'Operation failed';
-      this.deps.onUpdate();
+    this.pendingAutoPatch = this.pendingAutoPatch
+      ? {
+          ...this.pendingAutoPatch,
+          ...patch,
+          ...(this.pendingAutoPatch.reset || patch.reset ? { reset: true } : {}),
+        }
+      : { ...patch };
+    return this.flushAutoNrQueue();
+  }
+
+  private applyIncomingStatus(data: MbExtensionsStatus, preserveAutoControls: boolean): void {
+    const curAuto = this.status?.nr.autoNr;
+    const nextAuto = data.nr.autoNr;
+    if (preserveAutoControls && curAuto && nextAuto) {
+      this.status = {
+        ...data,
+        nr: {
+          ...data.nr,
+          autoNr: mergeAutoTelemetry(curAuto, nextAuto),
+        },
+      };
+      return;
     }
-    return res;
+    this.status = data;
+  }
+
+  private flushAutoNrQueue(): Promise<MbExtensionsActionResult> {
+    if (this.autoFlushPromise) return this.autoFlushPromise;
+    const run = async (): Promise<MbExtensionsActionResult> => {
+      let lastRes: MbExtensionsActionResult = { ok: true };
+      while (this.pendingAutoPatch) {
+        const next = this.pendingAutoPatch;
+        this.pendingAutoPatch = null;
+        const seqBefore = this.autoNrSeq;
+        const res = await updateNrAutoConfig(this.deps.host, this.deps.getIdentityId(), next);
+        lastRes = res;
+        let changed = false;
+        if (res.status) {
+          this.applyIncomingStatus(res.status, this.autoNrSeq !== seqBefore || this.pendingAutoPatch !== null);
+          changed = true;
+        } else if (!res.ok) {
+          this.lastError = res.error ?? res.code ?? 'Operation failed';
+          changed = true;
+        }
+        if (changed) this.deps.onUpdate();
+      }
+      return lastRes;
+    };
+    const promise = run().finally(() => {
+      this.autoFlushPromise = null;
+    });
+    this.autoFlushPromise = promise;
+    return promise;
   }
 
   isAutoBoundTo(tabId: string, url: string): boolean {

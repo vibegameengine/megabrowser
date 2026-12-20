@@ -219,7 +219,11 @@ inline std::wstring ShowSaveAsDialog(HWND owner, const std::wstring& suggestedNa
     if (!suggestedName.empty()) {
       dlg->SetFileName(suggestedName.c_str());
     }
-    HRESULT hr = dlg->Show(nullptr);
+    HWND safeOwner = (owner && IsWindow(owner)) ? owner : nullptr;
+    HRESULT hr = dlg->Show(safeOwner);
+    if (FAILED(hr) && hr != HRESULT_FROM_WIN32(ERROR_CANCELLED) && safeOwner) {
+      hr = dlg->Show(nullptr);
+    }
     if (SUCCEEDED(hr)) {
       IShellItem* item = nullptr;
       if (SUCCEEDED(dlg->GetResult(&item)) && item) {
@@ -240,7 +244,7 @@ inline std::wstring ShowSaveAsDialog(HWND owner, const std::wstring& suggestedNa
 inline bool PrintBgraFrame(HWND owner, const std::vector<uint8_t>& bgra, int width, int height, const std::wstring& docTitle) {
   PRINTDLGW pd = {};
   pd.lStructSize = sizeof(pd);
-  pd.hwndOwner = nullptr;
+  pd.hwndOwner = (owner && IsWindow(owner)) ? owner : nullptr;
   pd.Flags = PD_RETURNDC | PD_NOPAGENUMS | PD_NOSELECTION | PD_USEDEVMODECOPIESANDCOLLATE;
   pd.nCopies = 1;
   if (!PrintDlgW(&pd)) {

@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import type {
+  MbNrAutoPasses,
   MbNrAutoPatch,
   MbNrAutoQuality,
   MbNrAutoStatus,
+  MbNrAutoStyle,
   MbTabNrMode,
 } from '../../shared/api/extensionsTypes.ts';
 import type { OverlayRect } from '../../shared/ui/overlayStore.ts';
@@ -40,7 +42,8 @@ const DEFAULT_AUTO: MbNrAutoStatus = {
   colorStrength: 1,
   paperWhite: 1,
   quality: 'balanced',
-  style: 'natural',
+  style: 'default',
+  passes: 1,
   temporal: true,
   splitEnabled: false,
   splitPos: 0.5,
@@ -109,7 +112,62 @@ function QualitySelector(props: {
   );
 }
 
-function AutoNrSliders(props: {
+function PassesSelector(props: {
+  value: MbNrAutoPasses;
+  onChange: (p: MbNrAutoPasses) => void;
+}) {
+  const { t } = useI18n();
+  const opts: MbNrAutoPasses[] = [1, 2, 3];
+  return (
+    <div className="ext-nr-style-row">
+      <span>{t('ext.nrPassesLabel')}</span>
+      <div className="ext-seg">
+        {opts.map((p) => (
+          <button
+            key={p}
+            type="button"
+            className={props.value === p ? 'active' : ''}
+            data-testid={`nr-passes-${p}`}
+            onClick={() => props.onChange(p)}
+          >
+            {`${p}×`}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function StyleSelector(props: {
+  value: MbNrAutoStyle;
+  onChange: (s: MbNrAutoStyle) => void;
+}) {
+  const { t } = useI18n();
+  const opts: Array<{ id: MbNrAutoStyle; label: string }> = [
+    { id: 'default', label: t('ext.nrStyleDefault') },
+    { id: 'natural', label: t('ext.nrStyleNatural') },
+    { id: 'cinematic', label: t('ext.nrStyleCinematic') },
+  ];
+  return (
+    <div className="ext-nr-style-row">
+      <span>{t('ext.nrStyleLabel')}</span>
+      <div className="ext-seg">
+        {opts.map((o) => (
+          <button
+            key={o.id}
+            type="button"
+            className={props.value === o.id ? 'active' : ''}
+            onClick={() => props.onChange(o.id)}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function FineTuningSection(props: {
   cfg: MbNrAutoStatus;
   onUpdateAuto: (patch: MbNrAutoPatch) => void;
 }) {
@@ -117,6 +175,82 @@ function AutoNrSliders(props: {
   const { cfg, onUpdateAuto } = props;
   const pct = (v: number) => Math.round((v ?? 1) * 100);
   const expVal = Math.round((cfg.paperWhite ?? 1) * 100);
+  return (
+    <details className="ext-nr-details" data-testid="nr-fine-tuning">
+      <summary>{t('ext.nrFineTuningLabel')}</summary>
+      <div className="ext-nr-details-body">
+        <NrSlider
+          label={t('ext.nrLocalToneLabel')}
+          display={`${pct(cfg.localTone)}%`}
+          min={0}
+          max={200}
+          value={pct(cfg.localTone)}
+          onChange={(v) => onUpdateAuto({ localTone: v / 100 })}
+        />
+        <NrSlider
+          label={t('ext.nrLocalStructureLabel')}
+          display={`${pct(cfg.localStructure)}%`}
+          min={0}
+          max={200}
+          value={pct(cfg.localStructure)}
+          onChange={(v) => onUpdateAuto({ localStructure: v / 100 })}
+        />
+        <NrSlider
+          label={t('ext.nrSkinStructureLabel')}
+          display={`${pct(cfg.skinStructure)}%`}
+          min={0}
+          max={200}
+          value={pct(cfg.skinStructure)}
+          onChange={(v) => onUpdateAuto({ skinStructure: v / 100 })}
+        />
+        <NrSlider
+          label={t('ext.nrColorStrengthLabel')}
+          display={`${pct(cfg.colorStrength)}%`}
+          min={0}
+          max={100}
+          value={pct(cfg.colorStrength)}
+          onChange={(v) => onUpdateAuto({ colorStrength: v / 100 })}
+        />
+        <NrSlider
+          label={t('ext.nrPaperWhiteLabel')}
+          display={(expVal / 100).toFixed(2)}
+          min={20}
+          max={200}
+          value={expVal}
+          onChange={(v) => onUpdateAuto({ paperWhite: v / 100 })}
+        />
+        <button
+          type="button"
+          className="ext-link"
+          onClick={() =>
+            onUpdateAuto({
+              intensity: 1,
+              localTone: 1,
+              localStructure: 1,
+              skinStructure: 1,
+              colorStrength: 1,
+              paperWhite: 1,
+              style: 'default',
+              passes: 1,
+              temporal: true,
+              reset: true,
+            })
+          }
+        >
+          {t('ext.nrResetBtn')}
+        </button>
+      </div>
+    </details>
+  );
+}
+
+function AutoNrSliders(props: {
+  cfg: MbNrAutoStatus;
+  onUpdateAuto: (patch: MbNrAutoPatch) => void;
+}) {
+  const { t } = useI18n();
+  const { cfg, onUpdateAuto } = props;
+  const pct = (v: number) => Math.round((v ?? 1) * 100);
 
   return (
     <div className="ext-nr-controls">
@@ -133,25 +267,14 @@ function AutoNrSliders(props: {
         value={cfg.quality ?? 'balanced'}
         onChange={(quality) => onUpdateAuto({ quality })}
       />
-      <div className="ext-nr-style-row">
-        <span>{t('ext.nrStyleLabel')}</span>
-        <div className="ext-seg">
-          <button
-            type="button"
-            className={cfg.style === 'natural' ? 'active' : ''}
-            onClick={() => onUpdateAuto({ style: 'natural' })}
-          >
-            {t('ext.nrStyleNatural')}
-          </button>
-          <button
-            type="button"
-            className={cfg.style === 'cinematic' ? 'active' : ''}
-            onClick={() => onUpdateAuto({ style: 'cinematic' })}
-          >
-            {t('ext.nrStyleCinematic')}
-          </button>
-        </div>
-      </div>
+      <PassesSelector
+        value={cfg.passes ?? 1}
+        onChange={(passes) => onUpdateAuto({ passes })}
+      />
+      <StyleSelector
+        value={cfg.style ?? 'default'}
+        onChange={(style) => onUpdateAuto({ style })}
+      />
       <label className="ext-nr-check" title={t('ext.nrTemporalHint')}>
         <input
           type="checkbox"
@@ -160,70 +283,7 @@ function AutoNrSliders(props: {
         />
         <span>{t('ext.nrTemporalLabel')}</span>
       </label>
-      <details className="ext-nr-details" data-testid="nr-fine-tuning">
-        <summary>{t('ext.nrFineTuningLabel')}</summary>
-        <div className="ext-nr-details-body">
-          <NrSlider
-            label={t('ext.nrLocalToneLabel')}
-            display={`${pct(cfg.localTone)}%`}
-            min={0}
-            max={100}
-            value={pct(cfg.localTone)}
-            onChange={(v) => onUpdateAuto({ localTone: v / 100 })}
-          />
-          <NrSlider
-            label={t('ext.nrLocalStructureLabel')}
-            display={`${pct(cfg.localStructure)}%`}
-            min={0}
-            max={100}
-            value={pct(cfg.localStructure)}
-            onChange={(v) => onUpdateAuto({ localStructure: v / 100 })}
-          />
-          <NrSlider
-            label={t('ext.nrSkinStructureLabel')}
-            display={`${pct(cfg.skinStructure)}%`}
-            min={0}
-            max={100}
-            value={pct(cfg.skinStructure)}
-            onChange={(v) => onUpdateAuto({ skinStructure: v / 100 })}
-          />
-          <NrSlider
-            label={t('ext.nrColorStrengthLabel')}
-            display={`${pct(cfg.colorStrength)}%`}
-            min={0}
-            max={100}
-            value={pct(cfg.colorStrength)}
-            onChange={(v) => onUpdateAuto({ colorStrength: v / 100 })}
-          />
-          <NrSlider
-            label={t('ext.nrPaperWhiteLabel')}
-            display={(expVal / 100).toFixed(2)}
-            min={20}
-            max={200}
-            value={expVal}
-            onChange={(v) => onUpdateAuto({ paperWhite: v / 100 })}
-          />
-          <button
-            type="button"
-            className="ext-link"
-            onClick={() =>
-              onUpdateAuto({
-                intensity: 1,
-                localTone: 1,
-                localStructure: 1,
-                skinStructure: 1,
-                colorStrength: 1,
-                paperWhite: 1,
-                style: 'natural',
-                temporal: true,
-                reset: true,
-              })
-            }
-          >
-            {t('ext.nrResetBtn')}
-          </button>
-        </div>
-      </details>
+      <FineTuningSection cfg={cfg} onUpdateAuto={onUpdateAuto} />
     </div>
   );
 }
@@ -325,32 +385,39 @@ function NrSitePanelBody(props: {
         />
       </label>
       {askScope && !autoOnHere && (
-        <div className="ext-actions" style={{ marginBottom: 10 }}>
+        <div className="ext-nr-scope" data-testid="nr-scope-prompt">
+          <div className="ext-nr-scope-row">
+            <button
+              className="ext-btn primary"
+              type="button"
+              data-testid="nr-allow-tab-btn"
+              onClick={() => {
+                setAskScope(false);
+                panelProps.onAllowTab();
+                panelProps.onUpdateAuto({ enabled: true, origin: panelProps.origin });
+              }}
+            >
+              {t('ext.nrAllowTabBtn')}
+            </button>
+            <button
+              className="ext-btn"
+              type="button"
+              data-testid="nr-allow-always-btn"
+              onClick={() => {
+                setAskScope(false);
+                panelProps.onAllowAlways();
+                panelProps.onUpdateAuto({ enabled: true, origin: panelProps.origin, remember: true });
+              }}
+            >
+              {t('ext.nrAllowAlwaysBtn')}
+            </button>
+          </div>
           <button
-            className="ext-btn primary"
+            className="ext-link ext-nr-scope-cancel"
             type="button"
-            data-testid="nr-allow-tab-btn"
-            onClick={() => {
-              setAskScope(false);
-              panelProps.onAllowTab();
-              panelProps.onUpdateAuto({ enabled: true, origin: panelProps.origin });
-            }}
+            data-testid="nr-deny-btn"
+            onClick={() => setAskScope(false)}
           >
-            {t('ext.nrAllowTabBtn')}
-          </button>
-          <button
-            className="ext-btn"
-            type="button"
-            data-testid="nr-allow-always-btn"
-            onClick={() => {
-              setAskScope(false);
-              panelProps.onAllowAlways();
-              panelProps.onUpdateAuto({ enabled: true, origin: panelProps.origin, remember: true });
-            }}
-          >
-            {t('ext.nrAllowAlwaysBtn')}
-          </button>
-          <button className="ext-btn" type="button" onClick={() => setAskScope(false)}>
             {t('ext.nrDenyBtn')}
           </button>
         </div>

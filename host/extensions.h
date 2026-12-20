@@ -453,17 +453,17 @@ class ExtensionsManager {
     }
     if (const auto* tv = req.Get("localTone");
         tv && tv->kind == mb_cdp::JsonVal::Number) {
-      mAutoLocalTone = std::clamp(static_cast<float>(tv->num), 0.0f, 1.0f);
+      mAutoLocalTone = std::clamp(static_cast<float>(tv->num), 0.0f, 2.0f);
     }
     if (const auto* stv = req.Get("localStructure");
         stv && stv->kind == mb_cdp::JsonVal::Number) {
       mAutoLocalStructure =
-          std::clamp(static_cast<float>(stv->num), 0.0f, 1.0f);
+          std::clamp(static_cast<float>(stv->num), 0.0f, 2.0f);
     }
     if (const auto* skv = req.Get("skinStructure");
         skv && skv->kind == mb_cdp::JsonVal::Number) {
       mAutoSkinStructure =
-          std::clamp(static_cast<float>(skv->num), 0.0f, 1.0f);
+          std::clamp(static_cast<float>(skv->num), -1.0f, 2.0f);
     }
     if (const auto* cv = req.Get("colorStrength");
         cv && cv->kind == mb_cdp::JsonVal::Number) {
@@ -486,10 +486,14 @@ class ExtensionsManager {
     }
     if (const auto* sv = req.Get("style")) {
       if (sv->kind == mb_cdp::JsonVal::String) {
-        mAutoStyle = (sv->str == "cinematic") ? 1u : 0u;
+        mAutoStyle = ParseStyle(sv->str);
       } else if (sv->kind == mb_cdp::JsonVal::Number) {
-        mAutoStyle = (static_cast<int>(sv->num) != 0) ? 1u : 0u;
+        mAutoStyle = std::clamp(static_cast<uint32_t>(sv->num), 0u, 2u);
       }
+    }
+    if (const auto* ps = req.Get("passes");
+        ps && ps->kind == mb_cdp::JsonVal::Number) {
+      mAutoPasses = std::clamp(static_cast<uint32_t>(ps->num), 1u, 3u);
     }
     if (req.Get("temporal") != nullptr) {
       mAutoTemporal = req.GetBool("temporal", true);
@@ -1074,17 +1078,17 @@ class ExtensionsManager {
         }
         if (const auto* tv = autoCfg->Get("localTone");
             tv && tv->kind == mb_cdp::JsonVal::Number) {
-          mAutoLocalTone = std::clamp(static_cast<float>(tv->num), 0.0f, 1.0f);
+          mAutoLocalTone = std::clamp(static_cast<float>(tv->num), 0.0f, 2.0f);
         }
         if (const auto* stv = autoCfg->Get("localStructure");
             stv && stv->kind == mb_cdp::JsonVal::Number) {
           mAutoLocalStructure =
-              std::clamp(static_cast<float>(stv->num), 0.0f, 1.0f);
+              std::clamp(static_cast<float>(stv->num), 0.0f, 2.0f);
         }
         if (const auto* skv = autoCfg->Get("skinStructure");
             skv && skv->kind == mb_cdp::JsonVal::Number) {
           mAutoSkinStructure =
-              std::clamp(static_cast<float>(skv->num), 0.0f, 1.0f);
+              std::clamp(static_cast<float>(skv->num), -1.0f, 2.0f);
         }
         if (const auto* cv = autoCfg->Get("colorStrength");
             cv && cv->kind == mb_cdp::JsonVal::Number) {
@@ -1101,8 +1105,14 @@ class ExtensionsManager {
         else if (qp == "quality") mAutoQualityPreset = 1u;
         else if (qp == "performance") mAutoQualityPreset = 3u;
         else mAutoQualityPreset = 2u;
-        std::string st = autoCfg->GetString("style", "natural");
-        mAutoStyle = (st == "cinematic") ? 1u : 0u;
+        std::string st = autoCfg->GetString("style", "default");
+        mAutoStyle = ParseStyle(st);
+        if (const auto* ps = autoCfg->Get("passes");
+            ps && ps->kind == mb_cdp::JsonVal::Number) {
+          mAutoPasses = std::clamp(static_cast<uint32_t>(ps->num), 1u, 3u);
+        } else {
+          mAutoPasses = 1u;
+        }
         mAutoTemporal = autoCfg->GetBool("temporal", true);
         if (const auto* pv = autoCfg->Get("splitPos");
             pv && pv->kind == mb_cdp::JsonVal::Number) {
@@ -1199,7 +1209,8 @@ class ExtensionsManager {
        << ",\"paperWhite\":" << mAutoPaperWhite
        << ",\"quality\":" << mb_cdp::JsonEscape(QualityName(mAutoQualityPreset))
        << ",\"style\":"
-       << mb_cdp::JsonEscape(mAutoStyle ? "cinematic" : "natural")
+       << mb_cdp::JsonEscape(StyleName(mAutoStyle))
+       << ",\"passes\":" << mAutoPasses
        << ",\"temporal\":" << (mAutoTemporal ? "true" : "false")
        << ",\"splitPos\":" << mAutoSplitPos << "}"
        << ",\"allowedOrigins\":{";
@@ -1349,6 +1360,18 @@ class ExtensionsManager {
     mAutoShm->version = kAutoNrVersion;
   }
 
+  static const char* StyleName(uint32_t s) {
+    if (s == 1u) return "natural";
+    if (s == 2u) return "cinematic";
+    return "default";
+  }
+
+  static uint32_t ParseStyle(const std::string& s) {
+    if (s == "natural") return 1u;
+    if (s == "cinematic") return 2u;
+    return 0u;
+  }
+
   static const char* QualityName(uint32_t q) {
     if (q == 0u) return "native";
     if (q == 1u) return "quality";
@@ -1361,7 +1384,7 @@ class ExtensionsManager {
     const bool ready = mNrEnabled && mGpu.supported &&
                        HasRuntimeInstalledLocked() &&
                        ResolveActiveModelLocked().valid;
-    mAutoShm->style = mAutoStyle;
+    mAutoShm->style = (mAutoStyle & 0xFFu) | ((mAutoPasses & 0xFFu) << 8u);
     mAutoShm->temporal = mAutoTemporal ? 1u : 0u;
     mAutoShm->splitEnabled = mAutoSplitEnabled ? 1u : 0u;
     mAutoShm->intensity = mAutoIntensity;
@@ -1410,7 +1433,8 @@ class ExtensionsManager {
        << ",\"paperWhite\":" << mAutoPaperWhite
        << ",\"quality\":" << mb_cdp::JsonEscape(QualityName(mAutoQualityPreset))
        << ",\"style\":"
-       << mb_cdp::JsonEscape(mAutoStyle ? "cinematic" : "natural")
+       << mb_cdp::JsonEscape(StyleName(mAutoStyle))
+       << ",\"passes\":" << mAutoPasses
        << ",\"temporal\":" << (mAutoTemporal ? "true" : "false")
        << ",\"splitEnabled\":" << (mAutoSplitEnabled ? "true" : "false")
        << ",\"splitPos\":" << mAutoSplitPos
@@ -1443,6 +1467,7 @@ class ExtensionsManager {
   float mAutoPaperWhite = 1.0f;
   uint32_t mAutoQualityPreset = 2u;
   uint32_t mAutoStyle = 0;
+  uint32_t mAutoPasses = 1u;
   bool mAutoTemporal = true;
   bool mAutoSplitEnabled = false;
   float mAutoSplitPos = 0.5f;

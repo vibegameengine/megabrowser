@@ -9,8 +9,9 @@ export type MbTabNrMode = 'ordinary' | 'allowed' | 'working' | 'fallback';
 
 export type MbGpuTier = 'rtx50' | 'rtx40_custom' | 'unsupported';
 
-export type MbNrAutoStyle = 'natural' | 'cinematic';
+export type MbNrAutoStyle = 'default' | 'natural' | 'cinematic';
 export type MbNrAutoQuality = 'performance' | 'balanced' | 'quality' | 'native';
+export type MbNrAutoPasses = 1 | 2 | 3;
 
 export interface MbNrAutoStatus {
   enabled: boolean;
@@ -23,6 +24,7 @@ export interface MbNrAutoStatus {
   paperWhite: number;
   quality?: MbNrAutoQuality;
   style: MbNrAutoStyle;
+  passes?: MbNrAutoPasses;
   temporal: boolean;
   splitEnabled: boolean;
   splitPos: number;
@@ -44,6 +46,7 @@ export interface MbNrAutoPatch {
   paperWhite?: number;
   quality?: MbNrAutoQuality;
   style?: MbNrAutoStyle;
+  passes?: MbNrAutoPasses;
   temporal?: boolean;
   splitEnabled?: boolean;
   splitPos?: number;

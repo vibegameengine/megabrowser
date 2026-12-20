@@ -7,7 +7,6 @@ import { collectOmniboxSuggestions, type OmniboxKind, type OmniboxSuggestion } f
 import { askText, confirmAction, showMenu } from '../../shared/ui/overlayStore.ts';
 import { hostOf, NEWTAB_URL, safeIconUrl } from '../../shared/lib/url.ts';
 import { Favicon } from '../../shared/ui/Icons.tsx';
-import { NewTabBookmarksSection } from './NewTabBookmarks.tsx';
 
 export { NEWTAB_URL };
 
@@ -362,14 +361,6 @@ export function NewTabPage(props: NewTabPageProps) {
             </div>
           ) : null}
         </section>
-        {!isPrivate ? (
-          <NewTabBookmarksSection
-            model={model}
-            faviconUrl={props.faviconUrl}
-            onOpenUrl={(url) => props.onSubmitAddress(url, targetIdentity.id)}
-            onOpenBookmarks={props.onOpenBookmarks}
-          />
-        ) : null}
         {!isPrivate && totalGroups > 0 ? (
           <section className="newtab-groups-section">
             <div className="newtab-section-head">

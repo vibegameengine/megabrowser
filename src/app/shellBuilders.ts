@@ -43,7 +43,7 @@ function buildMenuTools(rt: ShellRuntime) {
     openPalette: () => rt.togglePalette(),
     openSettings: () => rt.setView({ kind: 'settings' }),
     findInPage: () => rt.runCommand('find'),
-    printPage: () => rt.runCommand('print'),
+    printPage: () => rt.runCommand('printPage'),
     zoomIn: () => rt.runCommand('zoomIn'),
     zoomOut: () => rt.runCommand('zoomOut'),
     zoomReset: () => rt.runCommand('zoomReset'),

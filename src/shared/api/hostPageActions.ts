@@ -63,6 +63,10 @@ export function hostSidebarDock(host: MbHostLink, width: number): void {
   postHostCoalesced(host, '/sidebar/dock', { width: String(Math.max(0, Math.round(width))) });
 }
 
+export function hostTopBarHeight(host: MbHostLink, height: number): void {
+  postHostCoalesced(host, '/topbar/height', { height: String(Math.max(45, Math.round(height))) });
+}
+
 export function hostSplitDock(host: MbHostLink, tabId: string, ratio: number): void {
   postHostCoalesced(host, '/split', { id: tabId, ratio: ratio.toFixed(3) });
 }

@@ -180,6 +180,7 @@ struct Window {
   RECT overlayCssRect = {};
   int devtoolsWidth = 0;
   int sidebarWidth = 0;
+  int topBarHeight = kShellCssHeight;
   std::wstring splitTab;
   double splitRatio = 0.5;
   VgeView* glanceView = nullptr;
@@ -711,7 +712,7 @@ bool IsShellCovering(const Window& window) {
 void Layout(Window& window) {
   RECT client = {};
   GetClientRect(window.hwnd, &client);
-  const int bar = window.fullscreen && !window.home ? 0 : Scaled(window, kShellCssHeight);
+  const int bar = window.fullscreen && !window.home ? 0 : Scaled(window, window.topBarHeight);
   const int width = client.right;
   const bool waitingSparePaint = IsWaitingFirstContent(window);
   const bool covering = window.home || window.overlay || waitingSparePaint;
@@ -1475,7 +1476,7 @@ void ClampWindowRectToWorkArea(int& x, int& y, int& w, int& h, HWND anchor) {
 bool CaptureTabFrame(Window& window, VgeView* view, mb_snapshots::CapturedFrame& out) {
   if (!window.hwnd || !view) return false;
   HWND pageHwnd = static_cast<HWND>(vge_view_native_window(view));
-  const int bar = window.fullscreen ? 0 : Scaled(window, kShellCssHeight);
+  const int bar = window.fullscreen ? 0 : Scaled(window, window.topBarHeight);
   const int sbPx = (!window.home && !window.fullscreen && window.sidebarWidth > 0)
                        ? Scaled(window, window.sidebarWidth)
                        : 0;
@@ -1645,7 +1646,7 @@ void CaptureActiveTabSnapshot(Window& window, const std::wstring& tabId) {
       !it->second.origin->hasContent.load(std::memory_order_relaxed)) {
     return;
   }
-  const int bar = window.fullscreen ? 0 : Scaled(window, kShellCssHeight);
+  const int bar = window.fullscreen ? 0 : Scaled(window, window.topBarHeight);
   const int sbPx = (!window.home && !window.fullscreen && window.sidebarWidth > 0)
                        ? Scaled(window, window.sidebarWidth)
                        : 0;
@@ -1936,9 +1937,16 @@ void Command(const std::string& path, const std::string& query) {
     if (view && args["command"] == "print") {
       mb_snapshots::CapturedFrame frame;
       CaptureTabFrame(window, view, frame);
-      std::thread([frame = std::move(frame)]() mutable {
-        mb_actions::PrintBgraFrame(nullptr, frame.bgra, frame.width, frame.height, L"MegaBrowser");
-      }).detach();
+      int winId = window.id;
+      UiTask task;
+      task.kind = UiTask::Kind::Callback;
+      task.callback = [winId, frame = std::move(frame)]() mutable {
+        Window* win = WindowById(winId);
+        HWND ownerHwnd = (win && win->hwnd && IsWindow(win->hwnd)) ? win->hwnd : nullptr;
+        if (ownerHwnd) SetForegroundWindow(ownerHwnd);
+        mb_actions::PrintBgraFrame(ownerHwnd, frame.bgra, frame.width, frame.height, L"MegaBrowser");
+      };
+      PostUiTask(std::move(task));
       return;
     }
     if (view && (args["command"] == "undo" || args["command"] == "redo")) {
@@ -1959,6 +1967,12 @@ void Command(const std::string& path, const std::string& query) {
   if (path == "/sidebar/dock") {
     const int reqW = atoi(args["width"].c_str());
     window.sidebarWidth = reqW <= 0 ? 0 : std::clamp(reqW, 44, 420);
+    Layout(window);
+    return;
+  }
+  if (path == "/topbar/height") {
+    const int reqH = atoi(args["height"].c_str());
+    window.topBarHeight = std::clamp(reqH, kShellCssHeight, 120);
     Layout(window);
     return;
   }
@@ -2661,9 +2675,14 @@ void HandleClient(SOCKET client) {
         ownerHwnd = it->second;
       }
     }
-    std::thread([ownerHwnd, url, fallback, mime, winId, isPriv, ident] {
+    UiTask task;
+    task.kind = UiTask::Kind::Callback;
+    task.callback = [url, fallback, mime, winId, isPriv, ident] {
+      Window* win = WindowById(winId);
+      HWND safeOwner = (win && win->hwnd && IsWindow(win->hwnd)) ? win->hwnd : nullptr;
+      if (safeOwner) SetForegroundWindow(safeOwner);
       std::wstring suggested = mb_actions::SuggestFilenameFromUrl(url, fallback);
-      std::wstring chosen = mb_actions::ShowSaveAsDialog(nullptr, suggested, mime);
+      std::wstring chosen = mb_actions::ShowSaveAsDialog(safeOwner, suggested, mime);
       if (chosen.empty()) return;
       mb_dl::DownloadStartRequest req;
       req.url = url;
@@ -2672,7 +2691,8 @@ void HandleClient(SOCKET client) {
       req.identityId = ident;
       req.targetPath = chosen;
       gDownloads.StartDownload(req);
-    }).detach();
+    };
+    PostUiTask(std::move(task));
     SendStatus(client, "202 Accepted", "{\"ok\":true}", "application/json; charset=utf-8");
     return;
   }
@@ -3115,7 +3135,7 @@ LRESULT CALLBACK HostProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                  window && !window->home && window->overlay && window->hasOverlayRect) {
         const int x = GET_X_LPARAM(lp);
         const int y = GET_Y_LPARAM(lp);
-        const int bar = window->fullscreen ? 0 : Scaled(*window, kShellCssHeight);
+        const int bar = window->fullscreen ? 0 : Scaled(*window, window->topBarHeight);
         const int ox = Scaled(*window, window->overlayCssRect.left);
         const int oy = Scaled(*window, window->overlayCssRect.top);
         const int ow = Scaled(*window, window->overlayCssRect.right);

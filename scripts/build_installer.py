@@ -86,9 +86,16 @@ def main() -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
     out_base = f"MegaBrowser-{args.version}-win-x64-setup"
 
+    file_ver = args.version.split("-", 1)[0].split("+", 1)[0]
+    parts = [p for p in file_ver.split(".") if p.isdigit()]
+    while len(parts) < 4:
+        parts.append("0")
+    numeric_ver = ".".join(parts[:4])
+
     cmd = [
         str(iscc),
         f"/DMyAppVersion={args.version}",
+        f"/DMyAppFileVersion={numeric_ver}",
         f"/DMySourceDir={src_dir}",
         f"/DMyOutputDir={out_dir}",
         f"/DMyOutputBaseFilename={out_base}",

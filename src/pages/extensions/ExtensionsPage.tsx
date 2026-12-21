@@ -4,7 +4,7 @@ import { useI18n } from '../../i18n/i18n.tsx';
 import type { ExtensionsController } from '../../features/extensions/extensionsStore.ts';
 import { formatBytesCompact } from '../../features/extensions/extensionsStore.ts';
 import { WebExtensionsTab } from '../../features/extensions/WebExtensionsTab.tsx';
-import { NeuralRenderingCard } from '../../features/neural-rendering/NeuralRenderingCard.tsx';
+import { canInstallAndEnable, NeuralRenderingCard } from '../../features/neural-rendering/NeuralRenderingCard.tsx';
 import { NeuralRenderingDetail } from '../../features/neural-rendering/NeuralRenderingDetail.tsx';
 
 export interface ExtensionsPageProps {
@@ -48,7 +48,7 @@ export function ExtensionsPage(props: ExtensionsPageProps) {
   const handleInstallRuntime = async () => {
     const res = await controller.installRuntime();
     if (!res.ok) return;
-    if (status?.gpu.officialOneClick && res.status?.nr.modelValid && !res.status.nr.enabled) {
+    if (status && canInstallAndEnable(status) && res.status?.nr.modelValid && !res.status.nr.enabled) {
       const enabledRes = await controller.setNrEnabled(true);
       if (enabledRes.ok) {
         props.onToast(t('ext.nrEnabledToast'));

@@ -102,21 +102,13 @@ Base MegaBrowser releases do **not** bundle proprietary NVIDIA DLLs or neural mo
 
 The engine exposes an opt-in native extension hook (`MagmaNRAbi.h`) loaded lazily by the GPU process only when installed. When `magma_nr.dll` is absent, `adapter.features.has('magma-neural-rendering')` returns `false` with zero runtime overhead or binary footprint.
 
-### Option 1: Official NVIDIA DLSS 5 / NGX DLLs (RTX 50 & NVIDIA NGX)
+### RTX 40 and RTX 50 setup
 
-NVIDIA distributes its official neural rendering and DLSS DLLs through NVIDIA game-enhancement toolkits and driver runtimes — specifically **NVIDIA RTX Remix**, the **NVIDIA Streamline SDK**, and the **NVIDIA GeForce driver / NVIDIA App NGX** runtime.
+The host reports system NGX locations for diagnostics. Both GPU tiers currently use the Magma runtime and require a compatible model folder. Selecting a folder containing only NVIDIA's `nvngx_dlssnr.dll` will not install the runtime or supply the model.
 
-MegaBrowser automatically scans the standard Windows NGX locations (`host/extensions.h`):
+Install the staged runtime or select a folder containing `magma_nr.dll` and its kernels. Choose **Connect model** and select the parent directory containing `manifest.json` and the `model/` subdirectory with the referenced stages. Then enable rendering. RTX 50 can combine installation and activation when the runtime is staged and the model is already connected.
 
-- `%ProgramData%\NVIDIA\NGX\models` (`dlssnr` / `sl_dlss_nr_0`)
-- `%SystemRoot%\System32\DriverStore\FileRepository\nv_disp*\_nvngx.dll`
-- `%ProgramFiles%\NVIDIA Corporation\NVIDIA NGX`
-
-On RTX 50 GPUs with a valid system NGX installation, open `megabrowser://extensions` → **MegaBrowser Modules → Neural Rendering** to run automatic setup.
-
-### Option 2: OpenDLSS-NR (RTX 40 & Compatible Vulkan FP8 GPUs)
-
-For RTX 40 and other compatible GPUs with Vulkan FP8 / cooperative-matrix support, `magma_nr.dll` runs together with compiled `nr_kernels\` (`shaders\*.spv` and `ptx\*.ptx`).
+For RTX 40, RTX 50 and other compatible GPUs with Vulkan FP8 / cooperative-matrix support, `magma_nr.dll` runs together with compiled `nr_kernels\` (`shaders\*.spv` and `ptx\*.ptx`).
 
 - **Model weights are not bundled and must be obtained independently.**
 - **Any open-source weights from third-party or open developers compatible with the OpenDLSS-NR `manifest.json` format** (packed E4M3 stage files + `manifest.json` listing `stages[]` and `tensors[]`) work directly.
@@ -133,7 +125,8 @@ Place or import the runtime, kernels, and model directory under:
     ptx\
   model\
     manifest.json
-    <packed E4M3 stage files>
+    model\
+      <packed E4M3 stage files>
 ```
 
 Optional environment variable overrides for local development or automated agents:

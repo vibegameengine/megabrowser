@@ -4,6 +4,7 @@ import { confirmAction } from '../../shared/ui/overlayStore.ts';
 import { formatBytesCompact } from '../extensions/extensionsStore.ts';
 import {
   GpuChipIcon,
+  installLabel,
   localizedGpuReason,
   localizedRuntimeStatus,
   nrStateLabelKey,
@@ -80,7 +81,7 @@ export function NeuralRenderingDetail(props: NeuralRenderingDetailProps) {
           <div className="ext-actions">
             {nr.state === 'not_installed' && (
               <button className="ext-btn primary" type="button" disabled={props.busy} onClick={props.onInstallRuntime}>
-                {gpu.officialOneClick ? t('ext.nrInstallOfficialBtn') : (nr.runtimeStaged ? t('ext.nrInstallBtn') : t('ext.nrInstallCustomBtn'))}
+                {t(installLabel(props.status))}
               </button>
             )}
             {canToggle && (

@@ -45,6 +45,15 @@ export function localizedGpuReason(gpu: MbGpuInfo, t: (key: TranslationKey) => s
   return t('ext.nrTierRtx40Note');
 }
 
+export function canInstallAndEnable({ gpu, nr }: MbExtensionsStatus): boolean {
+  return gpu.tier === 'rtx50' && gpu.supported && nr.modelValid && nr.runtimeStaged;
+}
+
+export function installLabel(status: MbExtensionsStatus): TranslationKey {
+  if (canInstallAndEnable(status)) return 'ext.nrInstallOfficialBtn';
+  return status.nr.runtimeStaged ? 'ext.nrInstallBtn' : 'ext.nrInstallCustomBtn';
+}
+
 export function localizedRuntimeStatus(
   status: MbExtensionsStatus,
   t: (key: TranslationKey) => string,
@@ -96,7 +105,7 @@ export function NeuralRenderingCard(props: NeuralRenderingCardProps) {
         )}
         {nr.state === 'not_installed' && (
           <button className="ext-btn primary" type="button" disabled={props.busy} data-testid="nr-install-btn" onClick={props.onInstallRuntime}>
-            {gpu.officialOneClick ? t('ext.nrInstallOfficialBtn') : t('ext.nrInstallCustomBtn')}
+            {t(installLabel(props.status))}
           </button>
         )}
         {nr.state === 'weights_missing' && (

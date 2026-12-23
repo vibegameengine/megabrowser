@@ -180,6 +180,31 @@ struct WebExtensionEntry {
   std::vector<std::string> warnings;
 };
 
+inline std::string CheckNrStages(const mb_cdp::JsonVal& root,
+                                 const fs::path& dir) {
+  std::error_code ec;
+  if (const auto* stages = root.Get("stages")) {
+    const auto* tensors = root.Get("tensors");
+    if (stages->kind != mb_cdp::JsonVal::Array || stages->arr.empty() ||
+        !tensors || tensors->kind != mb_cdp::JsonVal::Array || tensors->arr.empty()) {
+      return "Expected non-empty stages and tensors in manifest.json";
+    }
+    for (const auto& stage : stages->arr) {
+      const auto file = stage.GetString("file");
+      if (!IsSafeRelativePath(file)) {
+        return "Invalid stage file in manifest.json";
+      }
+      const auto path = dir / L"model" / Utf8ToWide(file);
+      const auto expected = stage.GetNumber("packedByteLength", 0);
+      if (!(expected > 0) || !fs::is_regular_file(path, ec) ||
+          fs::file_size(path, ec) != expected || ec) {
+        return "Missing or wrong-sized model stage: model/" + file;
+      }
+    }
+  }
+  return {};
+}
+
 struct ModelCheck {
   bool valid = false;
   std::string resolvedPath;
@@ -759,10 +784,9 @@ class ExtensionsManager {
             upper.find("RTX 4000 ADA") != std::string::npos;
         if (isNvidia && isRtx50) {
           info.tier = "rtx50";
-          info.officialOneClick = true;
+          info.officialOneClick = false;
           info.supported = true;
-          info.reason =
-              "NVIDIA RTX 50 series detected — official DLSS 5 Neural Rendering one-click setup supported";
+          info.reason = "RTX 50 series detected. Connect an OpenDLSS-NR model.";
         } else if (isNvidia && isRtx40) {
           info.tier = "rtx40_custom";
           info.officialOneClick = false;
@@ -878,7 +902,9 @@ class ExtensionsManager {
     std::error_code ec;
     fs::path manifestPath = dir / L"manifest.json";
     if (!fs::is_regular_file(manifestPath, ec)) {
-      res.error = "manifest.json not found in selected folder";
+      res.error = fs::is_regular_file(dir / L"nvngx_dlssnr.dll", ec)
+          ? "Select an OpenDLSS-NR model directory with manifest.json and model/ stage files. The NGX DLL alone cannot be imported."
+          : "manifest.json not found in selected folder";
       return res;
     }
     std::string raw;
@@ -897,6 +923,8 @@ class ExtensionsManager {
     if (res.version.empty()) res.version = "1.0";
     res.format = root.GetString("format", "OpenDLSS-NR");
 
+    res.error = CheckNrStages(root, dir);
+    if (!res.error.empty()) return res;
     std::vector<std::string> refs;
     if (const auto* files = root.Get("files");
         files && files->kind == mb_cdp::JsonVal::Array) {
@@ -948,7 +976,7 @@ class ExtensionsManager {
         if (sz > 0) binCount += 1;
       }
     }
-    if (refs.empty() && binCount == 0) {
+    if (!root.Get("stages") && refs.empty() && binCount == 0) {
       res.error = "No model weight files (.bin/.onnx/.weights) found next to manifest.json";
       return res;
     }

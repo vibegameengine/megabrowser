@@ -183,8 +183,6 @@ struct WebExtensionEntry {
 inline std::string CheckNrStages(const mb_cdp::JsonVal& root,
                                  const fs::path& dir) {
   std::error_code ec;
-  // The OpenDLSS-NR reader opens <root>/model/<stage.file>. Do not
-  // mistake an unrelated .bin in an incomplete download for these stages.
   if (const auto* stages = root.Get("stages")) {
     const auto* tensors = root.Get("tensors");
     if (stages->kind != mb_cdp::JsonVal::Array || stages->arr.empty() ||
@@ -786,8 +784,6 @@ class ExtensionsManager {
             upper.find("RTX 4000 ADA") != std::string::npos;
         if (isNvidia && isRtx50) {
           info.tier = "rtx50";
-          // The host loads magma_nr.dll and a separate model on both tiers.
-          // Adapter identification alone does not select an NGX backend.
           info.officialOneClick = false;
           info.supported = true;
           info.reason = "RTX 50 series detected. Connect an OpenDLSS-NR model.";
